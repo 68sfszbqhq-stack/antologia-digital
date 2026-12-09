@@ -96,7 +96,7 @@ const PSICO = { SECS, DISC, DISC_INFO, RAZ, INT, LIK, SIT };
   // Igual que los módulos: el alumno entra con Google y se usa su ficha de
   // /alumnos. Si no tiene ficha, se busca en su diagnóstico de inicio; si
   // tampoco, el simulador le pide nombre y grupo una sola vez.
-  import { addDoc, collection, serverTimestamp } from "firebase/firestore";
+  import { addDoc, collection, getDocs, limit, query, serverTimestamp, where } from "firebase/firestore";
   import { db, firebaseConfigurado } from "../../lib/firebase";
 
   const w = window as any;
@@ -146,8 +146,14 @@ const PSICO = { SECS, DISC, DISC_INFO, RAZ, INT, LIK, SIT };
           const prev = await a.datosDelDiagnostico(u);
           if (prev && prev.nombre && prev.grupo) f = await a.crearMiFicha(u, prev.nombre, prev.grupo);
         }
+        // Solo pueden contestarlo quienes aún no tienen resultado.
+        let yaHecho = false;
+        if (f) {
+          try { yaHecho = !(await getDocs(query(collection(db(), "psicometrico"), where("uid", "==", u.uid), limit(1)))).empty; }
+          catch (e) { console.error(e); }
+        }
         avisar(f
-          ? { user: u, uid: u.uid, correo: u.email ?? "", nombre: f.nombre, grupo: f.grupo, ficha: true, activo: f.activo }
+          ? { user: u, uid: u.uid, correo: u.email ?? "", nombre: f.nombre, grupo: f.grupo, ficha: true, activo: f.activo, yaHecho }
           : { user: u, uid: u.uid, correo: u.email ?? "", ficha: false });
       } catch (e) {
         console.error(e);
@@ -164,10 +170,10 @@ function iniciarPsico(){
 if(!document.getElementById('psico-app')||document.getElementById('psico-app').dataset.listo)return;
 document.getElementById('psico-app').dataset.listo='1';
 
-// CERRADO (9-dic-2026, decisión de José): ya no se aplican más evaluaciones.
+// CERRADO (9-dic-2026, decisión de José): con true nadie lo contesta.
 // Con lo que ya contestaron, cada alumno ve su resultado y practica en Mi plan.
 // Para reabrirlo, poner CERRADO en false.
-const CERRADO=true;
+const CERRADO=false; // 9-dic: reabierto SOLO para quien no tiene resultado (ver yaHecho)
 if(CERRADO){
   const plan=(document.getElementById('psico')||{}).dataset?.plan||'mi-plan';
   document.getElementById('psico-app').innerHTML='<div class="sheet stack"><span class="lbl">Simulador cerrado</span><h2>Ya no hay que contestar el simulador</h2><p>Si lo hiciste, tu resultado y tus recomendaciones te esperan en <strong>Mi evaluación y mi plan</strong>, con ejercicios para mejorar según la carrera que quieres estudiar.</p><p><a href="'+plan+'" style="display:inline-block;background:#fbbf24;color:#101827;font-weight:800;padding:13px 20px;border-radius:10px;text-decoration:none">Ver mi resultado y practicar →</a></p></div>';
@@ -191,7 +197,7 @@ function bar(){
   return `<div class="bar"><div class="steps">${steps}</div>${clk}</div>`;
 }
 
-function listo(){const u=window.psicoUsuario;return !!(u&&u.user&&(u.ficha?u.activo!==false:true));}
+function listo(){const u=window.psicoUsuario;return !!(u&&u.user&&!u.yaHecho&&(u.ficha?u.activo!==false:true));}
 function puerta(){
   const u=window.psicoUsuario;
   const nota='<p class="muted" style="font-size:.85rem">Al terminar, tus respuestas le llegan a tu profesor.</p>';
@@ -200,6 +206,7 @@ function puerta(){
   if(!u)return `<div class="login"><p>Para que tus respuestas le lleguen a tu profesor, entra con la <strong>misma cuenta de Google</strong> que usas en la Antología.</p>
     <button class="google" id="entrar" type="button">Entrar con Google</button></div>`;
   if(u.ficha&&u.activo===false)return '<p class="no">Tu cuenta está desactivada en la Antología. Habla con tu profesor.</p>';
+  if(u.ficha&&u.yaHecho){const plan=(document.getElementById('psico')||{}).dataset?.plan||'mi-plan';return `<p class="quien">Entraste como <strong>${esc(u.nombre)}</strong> · ${esc(u.grupo)} <button class="link" id="salir" type="button">No soy yo</button></p><p><strong>Tú ya contestaste el simulador.</strong> No hace falta repetirlo: tu resultado y tus recomendaciones están en <a href="${plan}" style="color:#fbbf24;font-weight:700">Mi evaluación y mi plan →</a></p>`;}
   if(u.ficha)return `<p class="quien">Entraste como <strong>${esc(u.nombre)}</strong> · ${esc(u.grupo)} <button class="link" id="salir" type="button">No soy yo</button></p>${nota}`;
   return `<p class="quien">Entraste con <strong>${esc(u.correo)}</strong>. Es tu primera vez: escribe tu nombre y tu grupo. <button class="link" id="salir" type="button">Usar otra cuenta</button></p>
     <div class="datos"><div><label for="nom" class="lbl">Nombre completo</label>

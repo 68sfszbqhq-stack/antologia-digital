@@ -66,8 +66,10 @@ export function consejos(r: any): string[] {
 export function htmlEvaluacion(r: any | null, simUrl: string): string {
   const ev = evaluacion(r);
   if (!ev) return `<div class="panel"><p class="lbl">Tu evaluación</p>
-    <h2>No encontramos tu resultado del simulador</h2>
-    <p class="gris">Si sí lo contestaste, revisa que entraste con la misma cuenta de Google que usaste ese día; si el problema sigue, avísale a tu profesor. Ya no hace falta volver a hacer la prueba: elige tu carrera y practica con los ejercicios de tu área.</p></div>`;
+    <h2>Todavía no tienes resultado del simulador</h2>
+    <p class="gris">Si sí lo contestaste, revisa que entraste con la misma cuenta de Google que usaste ese día; si el problema sigue, avísale a tu profesor. Si nunca lo hiciste, contéstalo ahora (25 minutos): con tu resultado el plan se ajusta a lo que más te falta.</p>
+    <div class="fila"><a class="btn" href="${esc(simUrl)}">Contestar el simulador</a></div>
+    <p class="gris">Si hoy no te da tiempo, elige tu carrera abajo y empieza a practicar.</p></div>`;
   const perfil = r.discOk > 0 ? DISC_INFO[r.perfil] : null;
   const fecha = r.enviado?.toDate ? r.enviado.toDate().toLocaleDateString("es-MX", { day: "numeric", month: "long" }) : "";
   const tipos = ev.porTipo
