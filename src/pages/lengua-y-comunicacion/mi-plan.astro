@@ -82,6 +82,7 @@ import '../../styles/plan.css';
     return { uid: s.uid, nombre: s.nombre, grupo: s.grupo, actualizado: serverTimestamp() };
   }
   async function guardarCarrera(area: string, carrera: string) {
+    if (S.sesion.profe) { S.doc = { ...(S.doc ?? { rondas: 0, dominados: 0, ultimaBien: 0, ultimaDe: 0, av: {} }), area, carrera }; return; }
     const nuevo = !S.doc;
     const d: any = { ...base(), area, carrera };
     if (nuevo) Object.assign(d, { rondas: 0, dominados: 0, ultimaBien: 0, ultimaDe: 0, av: {} });
@@ -134,7 +135,7 @@ import '../../styles/plan.css';
     if (s === undefined || s?.cargando) return '<div class="panel"><p class="gris">Revisando tu cuenta…</p></div>';
     if (s?.sinFirebase) return '<div class="panel"><p class="tu">Esta página no puede leer tu resultado en este momento. Avísale a tu profesor.</p></div>';
     if (!s) return `<div class="panel"><h2>Entra con tu cuenta</h2><p>Usa la <strong>misma cuenta de Google</strong> con la que hiciste el simulador psicométrico.</p><div class="fila"><button class="btn" id="plan-entrar">Entrar con Google</button></div><p class="tu" id="plan-err"></p></div>`;
-    if (s.profe) return '<div class="panel"><p class="truco">Entraste como profesor. Esta página es para los alumnos: cada quien ve solo su resultado. Los avances de todos están en tu panel.</p></div>';
+    if (s.profe) return S.cargado ? null : '<div class="panel"><p class="gris">Buscando tu evaluación…</p></div>';
     if (!s.ficha) return `<div class="panel"><p class="truco"><strong>Falta un paso:</strong> escribe tu nombre completo como aparece en lista y tu grupo. Solo se pregunta una vez.</p>
       <div class="fila"><input id="plan-nom" placeholder="Nombre completo" maxlength="80" style="flex:1;min-width:200px"><input id="plan-gru" placeholder="Grupo (ej. 5.º A)" maxlength="30" style="width:170px"><button class="btn" id="plan-ficha">Guardar</button></div><p class="tu" id="plan-err"></p></div>`;
     if (s.activo === false) return '<div class="panel"><p class="truco">Tu cuenta está desactivada: habla con tu profesor.</p></div>';
@@ -146,7 +147,8 @@ import '../../styles/plan.css';
     const el = raiz(); if (!el) return;
     const c = htmlCuenta();
     if (c) { el.innerHTML = c; enganchar(el); return; }
-    el.innerHTML = `<p class="gris" style="margin-bottom:12px">Hola, <strong>${esc(S.sesion.nombre)}</strong> · <button class="btn sec" id="plan-salir" style="padding:6px 10px;font-size:12px">No soy yo</button></p>`
+    const aviso = S.sesion.profe ? `<div class="truco" style="margin-bottom:14px"><strong>Modo profesor.</strong> Ves la página igual que un alumno y puedes resolver los ejercicios de cualquier carrera, pero nada se guarda: ni tu carrera ni tus rondas aparecen en el seguimiento. Cambia de carrera para ver los ejercicios de otra área.</div>` : "";
+    el.innerHTML = aviso + `<p class="gris" style="margin-bottom:12px">Hola, <strong>${esc(S.sesion.nombre ?? "profesor")}</strong> · <button class="btn sec" id="plan-salir" style="padding:6px 10px;font-size:12px">No soy yo</button></p>`
       + htmlEvaluacion(S.psico, document.getElementById("plan")?.dataset.simulador ?? "#") + htmlCarrera() + htmlPlan();
     enganchar(el);
   }
@@ -232,6 +234,7 @@ import '../../styles/plan.css';
 
   async function registrar(av: Av, bien: number, de: number) {
     const el = () => document.getElementById("plan-reg");
+    if (S.sesion?.profe) { if (el()) el()!.textContent = "Modo profesor: esta ronda no se guarda ni aparece en el seguimiento."; return; }
     if (el()) el()!.textContent = "Guardando tu avance…";
     try {
       const r = await guardarRonda(av, bien, de, poolActual().length);
@@ -288,7 +291,12 @@ import '../../styles/plan.css';
     quitar = a.observarSesion(async (us) => {
       if (!us) { S.sesion = null; S.cargado = false; inicio(); return; }
       const b = { user: us, uid: us.uid, correo: us.email ?? "" };
-      if (a.esProfesor(us)) { S.sesion = { ...b, profe: true }; inicio(); return; }
+      if (a.esProfesor(us)) {
+        S.sesion = { ...b, profe: true, nombre: us.displayName || "profesor" };
+        try { await cargarTodo(us.uid); } catch (e) { console.error(e); S.cargado = true; }
+        S.doc = null; // en modo profesor la carrera empieza vacía y vive solo en la pantalla
+        inicio(); return;
+      }
       S.sesion = { ...b, cargando: true }; inicio();
       try {
         let f = await a.fichaDe(us.uid);
