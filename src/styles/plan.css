@@ -1,0 +1,51 @@
+/* Estilos de "Mi evaluación y mi plan". Los usan la página del alumno y la
+   Vista del alumno del panel del profesor. Todo va dentro de .plan-ui. */
+.plan-ui{--hoja:#121b2c;--tinta:#e2e8f0;--gris:#a2adc0;--linea:#2b3549;--oro:#fbbf24;--bien:#4ade80;--mal:#f87171;--medio:#fbbf24;color:var(--tinta);line-height:1.55;scroll-margin-top:72px}
+.plan-ui *{box-sizing:border-box}
+.plan-ui h2{font-size:1.5rem;font-weight:800;margin:0;color:#f8fafc;text-wrap:balance}
+.plan-ui h3{font-size:1.05rem;font-weight:700;margin:0;color:#f8fafc}
+.plan-ui p{margin:0}
+.plan-ui .lbl{font:600 .7rem/1.2 'Roboto Mono',ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--oro)}
+.plan-ui .gris{color:var(--gris)}
+.plan-ui .panel{background:var(--hoja);border:1px solid var(--linea);border-radius:16px;padding:clamp(18px,4vw,28px);display:flex;flex-direction:column;gap:16px;margin-bottom:16px}
+.plan-ui .rejilla{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.plan-ui .dato{background:#182235;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.plan-ui .dato b{font:800 1.6rem/1 'Roboto Mono',ui-monospace,monospace;color:#fff}
+.plan-ui .dato small{color:var(--gris);font-size:.8rem}
+.plan-ui .medidor{height:6px;border-radius:99px;background:#2b3549;overflow:hidden;display:block}
+.plan-ui .medidor i{display:block;height:100%}
+.plan-ui .tipos{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.plan-ui .tipo{text-align:left;background:#182235;border:1.5px solid var(--linea);border-radius:12px;padding:14px;color:var(--tinta);cursor:pointer;font:inherit;display:flex;flex-direction:column;gap:6px}
+.plan-ui .tipo:hover{border-color:var(--oro)}
+.plan-ui .tipo.urge{border-color:#9a3b3b}
+.plan-ui .tipo b{color:#fff}
+.plan-ui .tipo small{color:var(--gris);font-size:.8rem}
+.plan-ui .chip{display:inline-block;align-self:flex-start;font:700 .68rem/1 'Roboto Mono',ui-monospace,monospace;padding:4px 7px;border-radius:99px;background:#3b1f24;color:#fecaca;letter-spacing:.04em}
+.plan-ui .chip.area{background:#1e2d45;color:#bfdbfe}
+.plan-ui .btn{font-weight:800;font-size:15px;padding:13px 20px;border-radius:10px;border:0;background:var(--oro);color:#101827;cursor:pointer;text-decoration:none;display:inline-block}
+.plan-ui .btn:hover{background:#fde68a}
+.plan-ui .btn.sec{background:transparent;border:1px solid #48566c;color:#f1f5f9}
+.plan-ui .btn:focus-visible,.plan-ui .tipo:focus-visible,.plan-ui .op:focus-visible,.plan-ui select:focus-visible{outline:3px solid #fcd34d;outline-offset:3px}
+.plan-ui .fila{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.plan-ui select,.plan-ui input{background:#0d1523;color:#fff;border:1px solid #64748b;border-radius:10px;padding:11px 12px;font:inherit;font-size:15px}
+.plan-ui select{min-width:min(100%,320px)}
+.plan-ui .barra{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:4px}
+.plan-ui .progreso{flex:1;height:8px;border-radius:99px;background:#2b3549;overflow:hidden}
+.plan-ui .progreso i{display:block;height:100%;background:var(--oro);transition:width .2s}
+.plan-ui .num{font:700 .95rem/1 'Roboto Mono',ui-monospace,monospace;color:var(--gris);font-variant-numeric:tabular-nums}
+.plan-ui .pregunta{font-size:1.25rem;font-weight:700;color:#fff}
+.plan-ui .big{font:700 clamp(1.3rem,4.5vw,1.9rem)/1.3 'Roboto Mono',ui-monospace,monospace;letter-spacing:.04em;color:#fde68a;text-align:center;padding:14px;border:1px dashed var(--linea);border-radius:12px}
+.plan-ui .ops{display:flex;flex-direction:column;gap:10px}
+.plan-ui .op{text-align:left;font:600 1rem/1.35 inherit;padding:14px 16px;border-radius:12px;border:1.5px solid var(--linea);background:#182235;color:var(--tinta);cursor:pointer;display:flex;gap:12px;align-items:center}
+.plan-ui .op:hover{border-color:var(--oro)}
+.plan-ui .op .l{flex:none;display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;border:1.5px solid var(--oro);color:var(--oro);font:700 .8rem/1 'Roboto Mono',ui-monospace,monospace}
+.plan-ui .op.elegida{border-color:var(--oro);background:#2a2412}
+.plan-ui .op.elegida .l{background:var(--oro);color:#101827}
+.plan-ui .grande{font:800 clamp(3rem,10vw,4.5rem)/1 'Roboto Mono',ui-monospace,monospace;color:var(--oro)}
+.plan-ui .centro{text-align:center;align-items:center}
+.plan-ui .error{border-top:1px dashed var(--linea);padding-top:16px;display:flex;flex-direction:column;gap:8px}
+.plan-ui .error:first-of-type{border-top:0;padding-top:0}
+.plan-ui .tu{color:var(--mal)}.plan-ui .ok{color:var(--bien)}
+.plan-ui .truco{background:#1d2a3f;border-left:3px solid var(--oro);padding:10px 12px;border-radius:0 8px 8px 0;font-size:.92rem}
+.plan-ui ul.consejos{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:6px}
+@media(prefers-reduced-motion:reduce){.plan-ui .progreso i{transition:none}}

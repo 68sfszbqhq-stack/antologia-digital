@@ -2,6 +2,7 @@
 import Layout from "../layouts/Layout.astro";
 import sesiones from "../data/sesiones.json";
 import { u } from "../lib/url";
+import "../styles/plan.css";
 
 const SITIO = "https://68sfszbqhq-stack.github.io";
 
@@ -272,23 +273,52 @@ const linksAlumnos = [
         </p>
       </section>
 
-      <!-- Plan de práctica por carrera (Lengua y Comunicación) -->
-      <section class="glass-card rounded-2xl p-6 border border-white/10 mt-8">
-        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-5">
+      <!-- Seguimiento del plan por carrera (Lengua y Comunicación) -->
+      <section id="pr-seg" class="glass-card rounded-2xl p-6 border border-white/10 mt-8">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-4">
           <div>
-            <h2 class="text-lg font-bold text-white mb-1">Lengua y Comunicación · plan por carrera</h2>
-            <p id="pr-plan-resumen" class="text-xs text-slate-400 font-mono-tech">
-              Carrera que eligió cada alumno y cuánto ha practicado. No cuenta para la calificación.
+            <h2 class="text-lg font-bold text-white mb-1">Lengua y Comunicación · seguimiento por alumno</h2>
+            <p id="pr-seg-resumen" class="text-xs text-slate-400 font-mono-tech">
+              Simulador psicométrico, carrera elegida y práctica de cada alumno. Toca «Cargar».
             </p>
           </div>
-          <button id="pr-plan-cargar" class="btn-primary px-5 py-2.5 text-xs font-mono-tech">Ver avance</button>
+          <div class="flex gap-2">
+            <select id="pr-seg-grupo" class="bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white font-mono-tech focus:outline-none focus:border-cyan-400/50">
+              <option value="">Todos los grupos</option>
+            </select>
+            <button id="pr-seg-cargar" class="btn-primary px-5 py-2.5 text-xs font-mono-tech">Cargar</button>
+          </div>
         </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-sm">
-            <tbody id="pr-plan-tbody" class="text-slate-300"></tbody>
-          </table>
+        <div class="flex gap-1 border-b border-white/10 mb-5" role="tablist">
+          <button role="tab" data-seg-tab="lista" aria-selected="true" class="seg-tab px-4 py-2 text-sm font-mono-tech rounded-t-lg">Seguimiento</button>
+          <button role="tab" data-seg-tab="vista" aria-selected="false" class="seg-tab px-4 py-2 text-sm font-mono-tech rounded-t-lg">Vista del alumno</button>
+        </div>
+        <div id="pr-seg-lista" role="tabpanel">
+          <div id="pr-seg-cuentas" class="flex flex-wrap gap-2 mb-4"></div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm"><tbody id="pr-seg-tbody" class="text-slate-300"></tbody></table>
+          </div>
+        </div>
+        <div id="pr-seg-vista" role="tabpanel" hidden>
+          <div class="flex flex-wrap items-center gap-2 mb-4">
+            <label for="pr-seg-alumno" class="text-xs text-slate-400 font-mono-tech">Ver como:</label>
+            <select id="pr-seg-alumno" class="bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white font-mono-tech max-w-full"></select>
+            <span id="pr-seg-area-caja" hidden>
+              <label for="pr-seg-area" class="text-xs text-slate-400 font-mono-tech ml-2">Plan como si eligiera:</label>
+              <select id="pr-seg-area" class="bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white font-mono-tech"></select>
+            </span>
+          </div>
+          <p id="pr-seg-nota" class="text-xs text-slate-400 mb-4"></p>
+          <div id="pr-seg-plan" class="plan-ui" style="max-width:760px"></div>
         </div>
       </section>
+      <style is:global>
+        .seg-tab{color:#94a3b8;border:1px solid transparent;border-bottom:0}
+        .seg-tab[aria-selected="true"]{color:#fff;background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.1)}
+        .seg-chip{font:600 11px/1 'Roboto Mono',ui-monospace,monospace;padding:6px 9px;border-radius:99px;display:inline-block;white-space:nowrap}
+        .seg-rojo{background:#3b1f24;color:#fecaca}.seg-ambar{background:#3a2e12;color:#fde68a}
+        .seg-verde{background:#14321f;color:#bbf7d0}.seg-gris{background:#1f2937;color:#cbd5e1}.seg-azul{background:#1e2d45;color:#bfdbfe}
+      </style>
 
       <div id="pr-taller-foto" class="hidden fixed inset-0 z-[200] bg-black/85 flex items-center justify-center p-4">
         <div class="max-w-4xl w-full">
@@ -337,6 +367,9 @@ const linksAlumnos = [
   import { EXAMENES } from "../data/examenes/index";
   import { observarAbiertos, abrir as abrirExamen } from "../lib/examen";
   import * as PS from "../data/lengua/psicometrico";
+  import { htmlEvaluacion, htmlPlan as dibujarPlan, htmlCarreraLectura, planDe, poolDe, areaPorId, nivelDe } from "../lib/vista-plan";
+  import { dominado, NOMBRE_TIPO } from "../lib/plan-practica.js";
+  import { AREAS_PLAN } from "../data/lengua/carreras";
 
   const DIAS: number[] = sesiones.map((s: any) => s.dia);
 
@@ -524,7 +557,25 @@ const linksAlumnos = [
     una("pr-lyc-exportar", exportarLyc);
     una("pr-taller-cargar", cargarTaller);
     una("pr-psico-cargar", cargarPsico);
-    una("pr-plan-cargar", cargarPlan);
+    una("pr-seg-cargar", cargarSeg);
+    const seg = document.getElementById("pr-seg");
+    if (seg && !seg.dataset.listo) {
+      seg.dataset.listo = "1";
+      seg.addEventListener("click", (e) => {
+        const t = (e.target as HTMLElement).closest<HTMLElement>("[data-seg-tab]");
+        if (t) { pestanaSeg(t.dataset.segTab!); return; }
+        const v = (e.target as HTMLElement).closest<HTMLElement>("[data-seg-ver]");
+        if (v) { verComoAlumno(v.dataset.segVer!); }
+      });
+      document.getElementById("pr-seg-grupo")?.addEventListener("change", () => pintarSeg());
+      document.getElementById("pr-seg-alumno")?.addEventListener("change", (e) => pintarVista((e.target as HTMLSelectElement).value));
+      const selArea = document.getElementById("pr-seg-area") as HTMLSelectElement | null;
+      if (selArea) {
+        selArea.innerHTML = AREAS_PLAN.map((a) => `<option value="${a.id}">${a.nombre}</option>`).join("");
+        selArea.value = "S";
+        selArea.addEventListener("change", () => pintarVista((document.getElementById("pr-seg-alumno") as HTMLSelectElement).value));
+      }
+    }
     const psicoSel = document.getElementById("pr-psico-grupo");
     if (psicoSel && !psicoSel.dataset.listo) {
       psicoSel.dataset.listo = "1";
@@ -1050,32 +1101,154 @@ const linksAlumnos = [
     </div>`;
   }
 
-  // ─── Plan de práctica por carrera ─────────────────────────────────────────
-  // /entrenamiento/<uid>: lo escribe el alumno desde lengua-y-comunicacion/mi-plan.
-  async function cargarPlan() {
-    const resumen = document.getElementById("pr-plan-resumen");
-    const tbody = document.getElementById("pr-plan-tbody");
-    if (!tbody) return;
+  // ─── Seguimiento del plan por carrera ─────────────────────────────────────
+  // Junta por alumno (uid): su último /psicometrico, su /entrenamiento (carrera
+  // y práctica desde lengua-y-comunicacion/mi-plan) y su ficha de /alumnos, para
+  // listar también a quien todavía no hace nada en los mismos grupos.
+  // "Vista del alumno" dibuja con src/lib/vista-plan.ts lo mismo que ve él.
+  type FilaSeg = { clave: string; uid: string; nombre: string; grupo: string; psico: any | null; ent: any | null; yo: boolean };
+  let seg: FilaSeg[] | null = null;
+  const SIM_URL = "/antologia-digital/lengua-y-comunicacion/simulador-psicometrico/";
+
+  function estadoSeg(f: FilaSeg): { txt: string; cls: string; orden: number } {
+    if (!f.psico) return { txt: "Sin simulador", cls: "seg-rojo", orden: 0 };
+    if (!f.ent?.area) return { txt: "Sin elegir carrera", cls: "seg-ambar", orden: 1 };
+    if (!f.ent.rondas) return { txt: "Sin practicar", cls: "seg-ambar", orden: 2 };
+    const dias = f.ent.actualizado?.toDate ? (Date.now() - f.ent.actualizado.toDate().getTime()) / 864e5 : 99;
+    if (dias > 7) return { txt: `Inactivo ${Math.floor(dias)} días`, cls: "seg-gris", orden: 3 };
+    return { txt: "Practicando", cls: "seg-verde", orden: 4 };
+  }
+
+  async function cargarSeg() {
+    const resumen = document.getElementById("pr-seg-resumen");
     if (resumen) resumen.textContent = "Cargando…";
     try {
-      const snap = await getDocs(collection(db(), "entrenamiento"));
-      const filas = snap.docs.map((d) => d.data() as any)
-        .sort((a, b) => String(a.grupo).localeCompare(String(b.grupo), "es") || String(a.nombre).localeCompare(String(b.nombre), "es"));
-      const AREA: Record<string, string> = { C: "Administrativas", H: "Humanísticas", A: "Artísticas", S: "Salud", I: "Ingeniería", D: "Defensa", E: "Exactas" };
-      const cuantos: Record<string, number> = {};
-      filas.forEach((r) => { cuantos[r.area] = (cuantos[r.area] ?? 0) + 1; });
-      if (resumen) resumen.textContent = filas.length
-        ? `${filas.length} alumnos · ` + Object.entries(cuantos).map(([a, n]) => `${AREA[a] ?? a}: ${n}`).join(" · ")
-        : "Ningún alumno ha elegido carrera todavía.";
-      tbody.innerHTML = filas.length ? `<tr class="text-xs text-slate-500 text-left"><th class="py-2 pr-3">Alumno</th><th class="pr-3">Grupo</th><th class="pr-3">Carrera</th><th class="pr-3">Rondas</th><th class="pr-3">Dominados</th><th>Última ronda</th></tr>` +
-        filas.map((r) => `<tr class="border-t border-white/5">
-          <td class="py-2 pr-3">${escapar(r.nombre)}</td><td class="pr-3">${escapar(r.grupo)}</td>
-          <td class="pr-3">${escapar(String(r.carrera ?? "").replace(/^Otra: /, "Otra · "))} <span class="text-slate-500">(${escapar(AREA[r.area] ?? r.area)})</span></td>
-          <td class="pr-3 font-mono-tech">${r.rondas ?? 0}</td><td class="pr-3 font-mono-tech">${r.dominados ?? 0}</td>
-          <td class="font-mono-tech">${r.ultimaDe ? `${r.ultimaBien}/${r.ultimaDe}` : "—"}</td></tr>`).join("") : "";
+      const [ps, en, al] = await Promise.all([
+        getDocs(collection(db(), "psicometrico")),
+        getDocs(collection(db(), "entrenamiento")),
+        getDocs(collection(db(), "alumnos")),
+      ]);
+      const yo = auth().currentUser?.uid ?? "";
+      const mapa = new Map<string, FilaSeg>();
+      const fila = (uid: string, nombre: string, grupo: string) => {
+        const clave = uid || "nombre:" + nombre;
+        let f = mapa.get(clave);
+        if (!f) { f = { clave, uid, nombre, grupo, psico: null, ent: null, yo: !!uid && uid === yo }; mapa.set(clave, f); }
+        return f;
+      };
+      ps.docs.map((d) => d.data()).forEach((r: any) => {
+        const f = fila(r.uid ?? "", r.nombre ?? "", r.grupo ?? "");
+        const t = (x: any) => x?.enviado?.toMillis?.() ?? 0;
+        if (!f.psico || t(r) > t(f.psico)) f.psico = r;
+      });
+      en.docs.forEach((d) => { const r: any = d.data(); const f = fila(d.id, r.nombre ?? "", r.grupo ?? ""); f.ent = r; });
+      const grupos = new Set([...mapa.values()].map((f) => f.grupo));
+      al.docs.forEach((d) => {
+        const r: any = d.data();
+        if (r.activo === false || !grupos.has(r.grupo) || mapa.has(d.id)) return;
+        fila(d.id, r.nombre ?? "", r.grupo ?? "");
+      });
+      seg = [...mapa.values()];
+      const sel = document.getElementById("pr-seg-grupo") as HTMLSelectElement;
+      const actual = sel.value;
+      const lista = [...grupos].filter(Boolean).sort((a, b) => a.localeCompare(b, "es"));
+      sel.innerHTML = '<option value="">Todos los grupos</option>' + lista.map((g) => `<option value="${escapar(g)}">${escapar(g)}</option>`).join("");
+      sel.value = lista.includes(actual) ? actual : "";
+      pintarSeg();
+      // Ejemplo para la Vista del alumno: tu propia evaluación si la hay.
+      const ejemplo = seg.find((f) => f.yo && f.psico)
+        ?? seg.find((f) => f.psico && /ipeth/i.test(`${f.grupo} ${f.nombre}`))
+        ?? seg.find((f) => f.psico && /jos[eé].*mendoza/i.test(f.nombre));
+      llenarSelectorVista(ejemplo?.clave);
     } catch (e: any) {
-      if (resumen) resumen.textContent = "No pude leer el avance: " + (e?.message ?? "error desconocido");
+      if (resumen) resumen.textContent = "No pude leer el seguimiento: " + (e?.message ?? "error desconocido");
     }
+  }
+
+  function filasVisibles(): FilaSeg[] {
+    const g = (document.getElementById("pr-seg-grupo") as HTMLSelectElement)?.value ?? "";
+    return (seg ?? []).filter((f) => !g || f.grupo === g)
+      .sort((a, b) => a.grupo.localeCompare(b.grupo, "es") || a.nombre.localeCompare(b.nombre, "es"));
+  }
+
+  function pintarSeg() {
+    const tbody = document.getElementById("pr-seg-tbody");
+    const resumen = document.getElementById("pr-seg-resumen");
+    const cuentas = document.getElementById("pr-seg-cuentas");
+    if (!tbody || !seg) return;
+    const filas = filasVisibles();
+    const n: Record<string, number> = {};
+    filas.forEach((f) => { const e = estadoSeg(f); n[e.cls + "|" + e.txt.replace(/\d+ días/, "")] = (n[e.cls + "|" + e.txt.replace(/\d+ días/, "")] ?? 0) + 1; });
+    if (resumen) resumen.textContent = `${filas.length} alumnos · ${filas.filter((f) => f.psico).length} hicieron el simulador · ${filas.filter((f) => f.ent?.area).length} eligieron carrera · ${filas.filter((f) => f.ent?.rondas).length} ya practican`;
+    if (cuentas) cuentas.innerHTML = Object.entries(n).map(([k, c]) => { const [cls, txt] = k.split("|"); return `<span class="seg-chip ${cls}">${escapar(txt.trim())}: ${c}</span>`; }).join("");
+    if (!filas.length) { tbody.innerHTML = '<tr><td class="py-4 text-slate-500">Nadie todavía.</td></tr>'; return; }
+    tbody.innerHTML = `<tr class="text-xs text-slate-500 text-left"><th class="py-2 pr-3">Alumno</th><th class="pr-3">Estado</th><th class="pr-3">Simulador</th><th class="pr-3">Debe practicar</th><th class="pr-3">Carrera</th><th class="pr-3">Rondas</th><th class="pr-3">Dominados</th><th></th></tr>` +
+      filas.map((f) => {
+        const e = estadoSeg(f);
+        const area = f.ent?.area;
+        const { debiles } = planDe(f.psico, area);
+        const pool = poolDe(area);
+        const dom = f.ent?.av ? pool.filter((x) => dominado(f.ent.av[x.id])).length : 0;
+        const sim = f.psico ? `<b class="text-white font-mono-tech">${f.psico.total}</b><span class="text-slate-500">/100</span> <span class="text-xs text-slate-500">${escapar(nivelDe(f.psico.total))}</span>` : '<span class="text-slate-600">—</span>';
+        const deb = debiles.length ? debiles.map((t: string) => `<span class="seg-chip seg-rojo">${escapar(NOMBRE_TIPO[t as keyof typeof NOMBRE_TIPO])}</span>`).join(" ") : (f.psico ? '<span class="text-xs text-slate-500">nada urgente</span>' : "");
+        const car = area ? `${escapar(String(f.ent.carrera ?? "").replace(/^Otra: /, "Otra · "))}<br><span class="text-xs text-slate-500">${escapar(areaPorId(area)?.nombre ?? area)}</span>` : '<span class="text-slate-600">—</span>';
+        return `<tr class="border-t border-white/5 align-top">
+          <td class="py-2.5 pr-3"><span class="text-white">${escapar(f.nombre)}</span>${f.yo ? ' <span class="seg-chip seg-azul">tú</span>' : ""}<br><span class="text-xs text-slate-500">${escapar(f.grupo)}</span></td>
+          <td class="py-2.5 pr-3"><span class="seg-chip ${e.cls}">${escapar(e.txt)}</span></td>
+          <td class="py-2.5 pr-3 whitespace-nowrap">${sim}</td>
+          <td class="py-2.5 pr-3"><div class="flex flex-wrap gap-1">${deb}</div></td>
+          <td class="py-2.5 pr-3">${car}</td>
+          <td class="py-2.5 pr-3 font-mono-tech">${f.ent?.rondas ?? 0}</td>
+          <td class="py-2.5 pr-3 font-mono-tech">${area ? `${dom}/${pool.length}` : "—"}</td>
+          <td class="py-2.5">${f.psico || f.ent ? `<button data-seg-ver="${escapar(f.clave)}" class="text-xs font-mono-tech text-cyan-400 hover:underline whitespace-nowrap">Ver como alumno</button>` : ""}</td>
+        </tr>`;
+      }).join("");
+  }
+
+  function llenarSelectorVista(preferida?: string) {
+    const sel = document.getElementById("pr-seg-alumno") as HTMLSelectElement;
+    if (!sel || !seg) return;
+    const con = seg.filter((f) => f.psico || f.ent).sort((a, b) => Number(b.yo) - Number(a.yo) || a.grupo.localeCompare(b.grupo, "es") || a.nombre.localeCompare(b.nombre, "es"));
+    const actual = sel.value;
+    sel.innerHTML = con.map((f) => `<option value="${escapar(f.clave)}">${f.yo ? "★ Tú (ejemplo) · " : ""}${escapar(f.nombre)} · ${escapar(f.grupo)}</option>`).join("");
+    const elegir = preferida && con.some((f) => f.clave === preferida) ? preferida : (con.some((f) => f.clave === actual) ? actual : con[0]?.clave);
+    if (elegir) { sel.value = elegir; pintarVista(elegir); }
+    const nota = document.getElementById("pr-seg-nota");
+    if (nota && !preferida) nota.textContent = "No encontré una evaluación tuya (hecha con tu cuenta o con IPETH en el nombre o grupo). Elige cualquier alumno para ver su pantalla.";
+  }
+
+  function pintarVista(clave: string) {
+    const f = seg?.find((x) => x.clave === clave);
+    const caja = document.getElementById("pr-seg-plan");
+    const nota = document.getElementById("pr-seg-nota");
+    if (!caja || !f) return;
+    if (nota) nota.textContent = f.yo
+      ? "Esta es tu propia evaluación, tal como la vería un alumno. Úsala de ejemplo en clase."
+      : `Así ve ${f.nombre.split(" ")[0]} su página «Mi evaluación y mi plan». Los botones están apagados: es solo vista.`;
+    // Sin carrera elegida, el plan se muestra con un área de ejemplo.
+    const sinArea = !f.ent?.area;
+    (document.getElementById("pr-seg-area-caja") as HTMLElement).hidden = !sinArea;
+    const area = f.ent?.area ?? (document.getElementById("pr-seg-area") as HTMLSelectElement)?.value ?? "S";
+    const ejemplo = areaPorId(area);
+    caja.innerHTML = `<p class="gris" style="margin-bottom:12px">Hola, <strong>${escapar(f.nombre)}</strong></p>`
+      + htmlEvaluacion(f.psico, SIM_URL)
+      + (sinArea
+        ? htmlCarreraLectura(ejemplo?.carreras[0], area).replace("<p class=\"lbl\">Tu carrera</p>", "<p class=\"lbl\">Tu carrera · ejemplo (aún no la elige)</p>")
+        : htmlCarreraLectura(f.ent?.carrera, f.ent?.area))
+      + dibujarPlan(f.psico, area, f.ent?.av ?? {}, false);
+  }
+
+  function verComoAlumno(clave: string) {
+    const sel = document.getElementById("pr-seg-alumno") as HTMLSelectElement;
+    if (sel) sel.value = clave;
+    pintarVista(clave);
+    pestanaSeg("vista");
+  }
+
+  function pestanaSeg(cual: string) {
+    document.querySelectorAll<HTMLElement>("[data-seg-tab]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.segTab === cual)));
+    (document.getElementById("pr-seg-lista") as HTMLElement).hidden = cual !== "lista";
+    (document.getElementById("pr-seg-vista") as HTMLElement).hidden = cual !== "vista";
   }
 
   async function borrarPsico(id: string) {
