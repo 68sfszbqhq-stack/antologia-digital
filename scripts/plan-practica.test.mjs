@@ -75,3 +75,17 @@ test('dominado', () => {
   assert.equal(dominado({ v: 1, m: 3, ultimo: 'v' }), true);
   assert.equal(dominado({ v: 1, m: 3, ultimo: 'm' }), false);
 });
+
+import { practicaPorTipo, mejora } from '../src/lib/plan-practica.js';
+test('práctica por tipo suma aciertos y errores', () => {
+  const av = { s1: { v: 2, m: 1 }, s2: { v: 1, m: 0 }, 'S-j1': { v: 0, m: 2 }, raro: { v: 5, m: 0 } };
+  const r = practicaPorTipo(av, { s1: 's', s2: 's', 'S-j1': 'j' });
+  assert.deepEqual(r.porTipo.s, { bien: 3, de: 4 });
+  assert.deepEqual(r.porTipo.j, { bien: 0, de: 2 });
+  assert.deepEqual(r.total, { bien: 3, de: 6 });
+});
+test('mejora: antes (simulador) contra ahora (práctica), con mínimo 3 respuestas', () => {
+  const prac = { porTipo: { s: { bien: 6, de: 8 }, j: { bien: 3, de: 4 }, v: { bien: 1, de: 2 } } };
+  const r = mejora(['s', 'j', 'v'], { s: { bien: 1, de: 6 }, v: { bien: 1, de: 3 } }, 4, prac);
+  assert.deepEqual(r, [{ t: 's', antes: 17, ahora: 75, de: 8 }, { t: 'j', antes: 50, ahora: 75, de: 4 }]);
+});

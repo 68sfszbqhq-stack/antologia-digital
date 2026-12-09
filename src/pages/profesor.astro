@@ -279,7 +279,7 @@ const linksAlumnos = [
           <div>
             <h2 class="text-lg font-bold text-white mb-1">Lengua y Comunicación · seguimiento por alumno</h2>
             <p id="pr-seg-resumen" class="text-xs text-slate-400 font-mono-tech">
-              Simulador psicométrico, carrera elegida y práctica de cada alumno. Toca «Cargar».
+              Resultado del simulador que ya contestaron, carrera, práctica y mejora de cada alumno. Toca «Cargar».
             </p>
           </div>
           <div class="flex gap-2">
@@ -367,7 +367,7 @@ const linksAlumnos = [
   import { EXAMENES } from "../data/examenes/index";
   import { observarAbiertos, abrir as abrirExamen } from "../lib/examen";
   import * as PS from "../data/lengua/psicometrico";
-  import { htmlEvaluacion, htmlPlan as dibujarPlan, htmlCarreraLectura, planDe, poolDe, areaPorId, nivelDe } from "../lib/vista-plan";
+  import { htmlEvaluacion, htmlPlan as dibujarPlan, htmlCarreraLectura, planDe, poolDe, areaPorId, nivelDe, practicaDe, mejoraDe } from "../lib/vista-plan";
   import { dominado, NOMBRE_TIPO } from "../lib/plan-practica.js";
   import { AREAS_PLAN } from "../data/lengua/carreras";
 
@@ -1179,16 +1179,25 @@ const linksAlumnos = [
     const filas = filasVisibles();
     const n: Record<string, number> = {};
     filas.forEach((f) => { const e = estadoSeg(f); n[e.cls + "|" + e.txt.replace(/\d+ días/, "")] = (n[e.cls + "|" + e.txt.replace(/\d+ días/, "")] ?? 0) + 1; });
-    if (resumen) resumen.textContent = `${filas.length} alumnos · ${filas.filter((f) => f.psico).length} hicieron el simulador · ${filas.filter((f) => f.ent?.area).length} eligieron carrera · ${filas.filter((f) => f.ent?.rondas).length} ya practican`;
+    if (resumen) resumen.textContent = `${filas.length} alumnos · ${filas.filter((f) => f.psico).length} hicieron el simulador · ${filas.filter((f) => f.ent?.area).length} eligieron carrera · ${filas.filter((f) => f.ent?.rondas).length} ya practican · ${filas.filter((f) => mejoraDe(f.psico, f.ent?.area, f.ent?.av).some((m) => m.ahora > m.antes)).length} ya mejoraron en algo`;
     if (cuentas) cuentas.innerHTML = Object.entries(n).map(([k, c]) => { const [cls, txt] = k.split("|"); return `<span class="seg-chip ${cls}">${escapar(txt.trim())}: ${c}</span>`; }).join("");
     if (!filas.length) { tbody.innerHTML = '<tr><td class="py-4 text-slate-500">Nadie todavía.</td></tr>'; return; }
-    tbody.innerHTML = `<tr class="text-xs text-slate-500 text-left"><th class="py-2 pr-3">Alumno</th><th class="pr-3">Estado</th><th class="pr-3">Simulador</th><th class="pr-3">Debe practicar</th><th class="pr-3">Carrera</th><th class="pr-3">Rondas</th><th class="pr-3">Dominados</th><th></th></tr>` +
+    tbody.innerHTML = `<tr class="text-xs text-slate-500 text-left"><th class="py-2 pr-3">Alumno</th><th class="pr-3">Estado</th><th class="pr-3">Simulador</th><th class="pr-3">Debe practicar</th><th class="pr-3">Carrera</th><th class="pr-3">Práctica</th><th class="pr-3">Mejora (simulador → práctica)</th><th></th></tr>` +
       filas.map((f) => {
         const e = estadoSeg(f);
         const area = f.ent?.area;
         const { debiles } = planDe(f.psico, area);
         const pool = poolDe(area);
         const dom = f.ent?.av ? pool.filter((x) => dominado(f.ent.av[x.id])).length : 0;
+        const prac = practicaDe(f.ent?.av);
+        const mej = mejoraDe(f.psico, area, f.ent?.av);
+        const cuando = f.ent?.actualizado?.toDate ? f.ent.actualizado.toDate().toLocaleDateString("es-MX", { day: "numeric", month: "short" }) : "";
+        const practica = f.ent?.rondas
+          ? `<b class="text-white font-mono-tech">${f.ent.rondas}</b> ronda${f.ent.rondas === 1 ? "" : "s"} · <b class="text-white font-mono-tech">${prac.total.de ? Math.round(prac.total.bien / prac.total.de * 100) : 0}%</b> aciertos<br><span class="text-xs text-slate-500">${dom}/${pool.length} dominados · última ${f.ent.ultimaBien}/${f.ent.ultimaDe}${cuando ? " el " + cuando : ""}</span>`
+          : '<span class="text-slate-600">No ha practicado</span>';
+        const mejora = mej.length
+          ? mej.map((m) => `<span class="seg-chip ${m.ahora > m.antes ? "seg-verde" : "seg-ambar"}">${escapar(NOMBRE_TIPO[m.t as keyof typeof NOMBRE_TIPO])}: ${m.antes}% → ${m.ahora}%</span>`).join(" ")
+          : (f.ent?.rondas ? '<span class="text-xs text-slate-500">aún pocas respuestas</span>' : "");
         const sim = f.psico ? `<b class="text-white font-mono-tech">${f.psico.total}</b><span class="text-slate-500">/100</span> <span class="text-xs text-slate-500">${escapar(nivelDe(f.psico.total))}</span>` : '<span class="text-slate-600">—</span>';
         const deb = debiles.length ? debiles.map((t: string) => `<span class="seg-chip seg-rojo">${escapar(NOMBRE_TIPO[t as keyof typeof NOMBRE_TIPO])}</span>`).join(" ") : (f.psico ? '<span class="text-xs text-slate-500">nada urgente</span>' : "");
         const car = area ? `${escapar(String(f.ent.carrera ?? "").replace(/^Otra: /, "Otra · "))}<br><span class="text-xs text-slate-500">${escapar(areaPorId(area)?.nombre ?? area)}</span>` : '<span class="text-slate-600">—</span>';
@@ -1198,8 +1207,8 @@ const linksAlumnos = [
           <td class="py-2.5 pr-3 whitespace-nowrap">${sim}</td>
           <td class="py-2.5 pr-3"><div class="flex flex-wrap gap-1">${deb}</div></td>
           <td class="py-2.5 pr-3">${car}</td>
-          <td class="py-2.5 pr-3 font-mono-tech">${f.ent?.rondas ?? 0}</td>
-          <td class="py-2.5 pr-3 font-mono-tech">${area ? `${dom}/${pool.length}` : "—"}</td>
+          <td class="py-2.5 pr-3">${practica}</td>
+          <td class="py-2.5 pr-3"><div class="flex flex-wrap gap-1">${mejora}</div></td>
           <td class="py-2.5">${f.psico || f.ent ? `<button data-seg-ver="${escapar(f.clave)}" class="text-xs font-mono-tech text-cyan-400 hover:underline whitespace-nowrap">Ver como alumno</button>` : ""}</td>
         </tr>`;
       }).join("");

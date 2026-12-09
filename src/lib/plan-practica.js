@@ -96,3 +96,41 @@ export function areaDeChaside(registros) {
   const ultimo = entregados[entregados.length - 1];
   return ultimo.dominantes[0];
 }
+
+/**
+ * Cómo le va al alumno en la práctica, por tipo, a partir de su avance.
+ * Cada ejercicio guarda v (veces bien) y m (veces mal); aquí se suman.
+ * @param {Record<string,{v:number,m:number}>} av
+ * @param {Record<string,string>} tipoDe id de ejercicio → tipo
+ * @returns {{total:{bien:number,de:number}, porTipo:Record<string,{bien:number,de:number}>}}
+ */
+export function practicaPorTipo(av, tipoDe) {
+  const total = { bien: 0, de: 0 }, porTipo = {};
+  for (const [id, x] of Object.entries(av || {})) {
+    const t = tipoDe[id];
+    if (!t || !x) continue;
+    const v = x.v || 0, m = x.m || 0;
+    const p = porTipo[t] || (porTipo[t] = { bien: 0, de: 0 });
+    p.bien += v; p.de += v + m; total.bien += v; total.de += v + m;
+  }
+  return { total, porTipo };
+}
+
+/**
+ * Compara el simulador con la práctica en los tipos débiles.
+ * Solo reporta un tipo si ya contestó al menos 3 ejercicios de él.
+ * @returns {{t:string, antes:number, ahora:number, de:number}[]} porcentajes 0-100
+ */
+export function mejora(debiles, simPorTipo, sit, prac) {
+  const r = [];
+  for (const t of debiles) {
+    const p = prac.porTipo[t];
+    if (!p || p.de < 3) continue;
+    const antes = t === 'j'
+      ? (typeof sit === 'number' ? Math.round((sit / 8) * 100) : null)
+      : (simPorTipo && simPorTipo[t] ? Math.round((simPorTipo[t].bien / simPorTipo[t].de) * 100) : null);
+    if (antes === null) continue;
+    r.push({ t, antes, ahora: Math.round((p.bien / p.de) * 100), de: p.de });
+  }
+  return r;
+}

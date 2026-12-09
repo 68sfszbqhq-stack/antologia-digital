@@ -164,6 +164,16 @@ function iniciarPsico(){
 if(!document.getElementById('psico-app')||document.getElementById('psico-app').dataset.listo)return;
 document.getElementById('psico-app').dataset.listo='1';
 
+// CERRADO (9-dic-2026, decisión de José): ya no se aplican más evaluaciones.
+// Con lo que ya contestaron, cada alumno ve su resultado y practica en Mi plan.
+// Para reabrirlo, poner CERRADO en false.
+const CERRADO=true;
+if(CERRADO){
+  const plan=(document.getElementById('psico')||{}).dataset?.plan||'mi-plan';
+  document.getElementById('psico-app').innerHTML='<div class="sheet stack"><span class="lbl">Simulador cerrado</span><h2>Ya no hay que contestar el simulador</h2><p>Si lo hiciste, tu resultado y tus recomendaciones te esperan en <strong>Mi evaluación y mi plan</strong>, con ejercicios para mejorar según la carrera que quieres estudiar.</p><p><a href="'+plan+'" style="display:inline-block;background:#fbbf24;color:#101827;font-weight:800;padding:13px 20px;border-radius:10px;text-decoration:none">Ver mi resultado y practicar →</a></p></div>';
+  return;
+}
+
 const {SECS,DISC,DISC_INFO,RAZ,INT,LIK,SIT}=PSICO;
 
 const fresh=()=>({stage:'inicio',revisar:{},nombre:'',grupo:'',celular:'',envio:'',disc:{},raz:{},int:{},sit:{},left:SECS.map(s=>s.min*60)});
