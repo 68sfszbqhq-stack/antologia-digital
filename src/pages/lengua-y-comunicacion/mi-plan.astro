@@ -35,6 +35,9 @@ import '../../styles/plan.css';
   import { esc, areaPorId, poolDe, planDe, htmlEvaluacion, htmlPlan as dibujarPlan, POR_RONDA, type Ej, type Av } from "../../lib/vista-plan";
 
   const LETRAS = "ABCD";
+  // En celular la serie debe partirse DESPUÉS de cada "·", nunca antes: el
+  // espacio previo al punto se vuelve no separable.
+  const serie = (t: string) => esc(t).replace(/ · /g, "\u00a0· ");
   const alumno = () => import("../../lib/alumno");
   const barajar = <T,>(a: T[]): T[] => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
@@ -46,7 +49,7 @@ import '../../styles/plan.css';
   } = { sesion: undefined, psico: null, chaside: null, doc: null, cargado: false };
 
   function raiz() { return document.getElementById("plan-app"); }
-  function subir() { const s = document.getElementById("plan"); if (s && s.getBoundingClientRect().top < 0) s.scrollIntoView({ block: "start" }); }
+  function subir() { const s = document.getElementById("plan"); if (s && (s.getBoundingClientRect().top < 0 || s.getBoundingClientRect().top > window.innerHeight * 0.5)) s.scrollIntoView({ block: "start" }); }
 
   // ─── Datos ────────────────────────────────────────────────────────────────
   async function cargarTodo(uid: string) {
@@ -204,7 +207,7 @@ import '../../styles/plan.css';
         <div class="barra"><span class="num">${i + 1} / ${ids.length}</span><span class="progreso"><i style="width:${(i / ids.length) * 100}%"></i></span><span class="lbl">${esc(TIPOS_PLAN[e.t].n)}${e.area ? " · tu área" : ""}</span></div>
         ${ctx.repaso ? '<p class="lbl">Repaso de errores</p>' : ""}
         <p class="pregunta">${esc(e.q)}</p>
-        ${e.big ? `<p class="big">${esc(e.big)}</p>` : ""}
+        ${e.big ? `<p class="big">${serie(e.big)}</p>` : ""}
         <div class="ops" role="group" aria-label="Opciones">${orden[e.id].map((o, k) => `<button class="op ${resp[e.id] === o ? "elegida" : ""}" data-k="${k}"><span class="l">${LETRAS[k]}</span><span>${esc(o)}</span></button>`).join("")}</div>
         <div class="fila">${i > 0 ? '<button class="btn sec" id="plan-atras">← Anterior</button>' : ""}<button class="btn sec" id="plan-salir-ronda">Salir</button></div>
       </div>`;
@@ -268,7 +271,7 @@ import '../../styles/plan.css';
       ${mal.length ? `<div class="panel"><h2>Lo que te faltó</h2>
         ${mal.map((id) => { const e = porId[id]; return `<div class="error">
           <p class="lbl">${esc(TIPOS_PLAN[e.t].n)}</p><h3>${esc(e.q)}</h3>
-          ${e.big ? `<p class="big">${esc(e.big)}</p>` : ""}
+          ${e.big ? `<p class="big">${serie(e.big)}</p>` : ""}
           <p class="tu">✗ Elegiste: ${esc(resp[id] ?? "sin contestar")}</p>
           <p class="ok">✓ Correcta: ${esc(e.o[0])}</p><p>${esc(e.x)}</p></div>`; }).join("")}
         ${tiposMal.map((t) => `<p class="truco"><strong>Truco para ${esc(TIPOS_PLAN[t].n.toLowerCase())}:</strong> ${esc(TIPOS_PLAN[t].truco)}</p>`).join("")}
