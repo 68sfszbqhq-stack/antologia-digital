@@ -1,0 +1,452 @@
+---
+// Mi evaluación y mi plan (Lengua y Comunicación).
+// 1. Le entrega al alumno su resultado del simulador psicométrico (/psicometrico,
+//    solo el suyo: ver firestore.rules).
+// 2. Le pide la carrera que quiere estudiar; el test vocacional CHASIDE
+//    (/vocacional) sirve de sugerencia si lo contestó.
+// 3. Arma su plan: primero los tipos de razonamiento donde salió bajo, luego los
+//    que más pesan en su área. Las rondas mezclan ejercicios de su área
+//    (src/data/lengua/carreras.ts) con los generales del Gimnasio mental.
+// El avance va a /entrenamiento/<uid>; no cuenta para la calificación.
+// Script de módulo normal (no is:inline): importa los datos directamente.
+import Layout from '../../layouts/Layout.astro';
+import { u } from '../../lib/url';
+import '../../styles/taller-lengua.css';
+---
+<Layout title="Mi evaluación y mi plan · Lengua y Comunicación" description="Tu resultado del simulador psicométrico y ejercicios para practicar según la carrera que quieres estudiar.">
+  <div class="taller-shell">
+    <nav class="taller-breadcrumb" aria-label="Ubicación"><a href={u('/')}>Inicio</a><span aria-hidden="true"> / </span><a href={u('/lengua-y-comunicacion')}>Lengua y Comunicación</a><span aria-hidden="true"> / </span><span>Mi plan</span></nav>
+    <header class="taller-heading">
+      <p class="taller-eyebrow">PRÁCTICA · RUMBO A TU CARRERA</p>
+      <h1>Mi evaluación y mi plan</h1>
+      <p>Aquí está tu resultado del simulador psicométrico. Dinos qué carrera quieres estudiar y te armamos ejercicios para entrenar lo que más te hace falta.</p>
+    </header>
+    <section id="plan" data-simulador={u('/lengua-y-comunicacion/simulador-psicometrico')}><div id="plan-app"><p class="taller-footnote">Cargando…</p></div></section>
+  </div>
+</Layout>
+
+<style is:global>
+#plan{--hoja:#121b2c;--tinta:#e2e8f0;--gris:#a2adc0;--linea:#2b3549;--oro:#fbbf24;--bien:#4ade80;--mal:#f87171;--medio:#fbbf24;color:var(--tinta);line-height:1.55;scroll-margin-top:72px}
+#plan *{box-sizing:border-box}
+#plan h2{font-size:1.5rem;font-weight:800;margin:0;color:#f8fafc;text-wrap:balance}
+#plan h3{font-size:1.05rem;font-weight:700;margin:0;color:#f8fafc}
+#plan p{margin:0}
+#plan .lbl{font:600 .7rem/1.2 'Roboto Mono',ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--oro)}
+#plan .gris{color:var(--gris)}
+#plan .panel{background:var(--hoja);border:1px solid var(--linea);border-radius:16px;padding:clamp(18px,4vw,28px);display:flex;flex-direction:column;gap:16px;margin-bottom:16px}
+#plan .rejilla{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+#plan .dato{background:#182235;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+#plan .dato b{font:800 1.6rem/1 'Roboto Mono',ui-monospace,monospace;color:#fff}
+#plan .dato small{color:var(--gris);font-size:.8rem}
+#plan .medidor{height:6px;border-radius:99px;background:#2b3549;overflow:hidden;display:block}
+#plan .medidor i{display:block;height:100%}
+#plan .tipos{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+#plan .tipo{text-align:left;background:#182235;border:1.5px solid var(--linea);border-radius:12px;padding:14px;color:var(--tinta);cursor:pointer;font:inherit;display:flex;flex-direction:column;gap:6px}
+#plan .tipo:hover{border-color:var(--oro)}
+#plan .tipo.urge{border-color:#9a3b3b}
+#plan .tipo b{color:#fff}
+#plan .tipo small{color:var(--gris);font-size:.8rem}
+#plan .chip{display:inline-block;align-self:flex-start;font:700 .68rem/1 'Roboto Mono',ui-monospace,monospace;padding:4px 7px;border-radius:99px;background:#3b1f24;color:#fecaca;letter-spacing:.04em}
+#plan .chip.area{background:#1e2d45;color:#bfdbfe}
+#plan .btn{font-weight:800;font-size:15px;padding:13px 20px;border-radius:10px;border:0;background:var(--oro);color:#101827;cursor:pointer;text-decoration:none;display:inline-block}
+#plan .btn:hover{background:#fde68a}
+#plan .btn.sec{background:transparent;border:1px solid #48566c;color:#f1f5f9}
+#plan .btn:focus-visible,#plan .tipo:focus-visible,#plan .op:focus-visible,#plan select:focus-visible{outline:3px solid #fcd34d;outline-offset:3px}
+#plan .fila{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#plan select,#plan input{background:#0d1523;color:#fff;border:1px solid #64748b;border-radius:10px;padding:11px 12px;font:inherit;font-size:15px}
+#plan select{min-width:min(100%,320px)}
+#plan .barra{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:4px}
+#plan .progreso{flex:1;height:8px;border-radius:99px;background:#2b3549;overflow:hidden}
+#plan .progreso i{display:block;height:100%;background:var(--oro);transition:width .2s}
+#plan .num{font:700 .95rem/1 'Roboto Mono',ui-monospace,monospace;color:var(--gris);font-variant-numeric:tabular-nums}
+#plan .pregunta{font-size:1.25rem;font-weight:700;color:#fff}
+#plan .big{font:700 clamp(1.3rem,4.5vw,1.9rem)/1.3 'Roboto Mono',ui-monospace,monospace;letter-spacing:.04em;color:#fde68a;text-align:center;padding:14px;border:1px dashed var(--linea);border-radius:12px}
+#plan .ops{display:flex;flex-direction:column;gap:10px}
+#plan .op{text-align:left;font:600 1rem/1.35 inherit;padding:14px 16px;border-radius:12px;border:1.5px solid var(--linea);background:#182235;color:var(--tinta);cursor:pointer;display:flex;gap:12px;align-items:center}
+#plan .op:hover{border-color:var(--oro)}
+#plan .op .l{flex:none;display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;border:1.5px solid var(--oro);color:var(--oro);font:700 .8rem/1 'Roboto Mono',ui-monospace,monospace}
+#plan .op.elegida{border-color:var(--oro);background:#2a2412}
+#plan .op.elegida .l{background:var(--oro);color:#101827}
+#plan .grande{font:800 clamp(3rem,10vw,4.5rem)/1 'Roboto Mono',ui-monospace,monospace;color:var(--oro)}
+#plan .centro{text-align:center;align-items:center}
+#plan .error{border-top:1px dashed var(--linea);padding-top:16px;display:flex;flex-direction:column;gap:8px}
+#plan .error:first-of-type{border-top:0;padding-top:0}
+#plan .tu{color:var(--mal)}#plan .ok{color:var(--bien)}
+#plan .truco{background:#1d2a3f;border-left:3px solid var(--oro);padding:10px 12px;border-radius:0 8px 8px 0;font-size:.92rem}
+#plan ul.consejos{margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:6px}
+@media(prefers-reduced-motion:reduce){#plan .progreso i{transition:none}}
+</style>
+
+<script>
+  import { collection, doc, getDoc, getDocs, query, setDoc, where, increment, serverTimestamp } from "firebase/firestore";
+  import { db, firebaseConfigurado } from "../../lib/firebase";
+  import { RAZ, DISC_INFO } from "../../data/lengua/psicometrico";
+  import { EJERCICIOS } from "../../data/lengua/gimnasio-mental";
+  import { AREAS_PLAN, EJERCICIOS_AREA, TIPOS_PLAN } from "../../data/lengua/carreras";
+  import { aciertosPorTipo, prioridades, armarRonda, areaDeChaside, dominado, NOMBRE_TIPO } from "../../lib/plan-practica.js";
+
+  type Ej = { id: string; t: string; q: string; big?: string; o: string[]; x: string; area?: string };
+  type Av = Record<string, { v: number; m: number; ultimo: string }>;
+
+  const POR_RONDA = 10;
+  const LETRAS = "ABCD";
+  const alumno = () => import("../../lib/alumno");
+  const esc = (t: unknown) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+  const barajar = <T,>(a: T[]): T[] => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const areaPorId = (id: string) => AREAS_PLAN.find((a) => a.id === id) ?? null;
+  const pct = (b: number, d: number) => (d ? Math.round((b / d) * 100) : 0);
+  const color = (p: number) => (p >= 80 ? "var(--bien)" : p >= 60 ? "var(--medio)" : "var(--mal)");
+  const medidor = (p: number) => `<span class="medidor" aria-hidden="true"><i style="width:${p}%;background:${color(p)}"></i></span>`;
+
+  let quitar: null | (() => void) = null;
+
+  // Estado de la pantalla (se reinicia en cada visita a la página).
+  let S: {
+    sesion: any; psico: any | null; chaside: string | null; doc: any | null; cargado: boolean;
+  } = { sesion: undefined, psico: null, chaside: null, doc: null, cargado: false };
+
+  function raiz() { return document.getElementById("plan-app"); }
+  function subir() { const s = document.getElementById("plan"); if (s && s.getBoundingClientRect().top < 0) s.scrollIntoView({ block: "start" }); }
+
+  // ─── Datos ────────────────────────────────────────────────────────────────
+  async function cargarTodo(uid: string) {
+    const [ps, voc, ent] = await Promise.all([
+      getDocs(query(collection(db(), "psicometrico"), where("uid", "==", uid))).then((s) => s.docs.map((d) => d.data())).catch((e) => { console.error(e); return []; }),
+      Promise.all([1, 2, 3, 4].map((n) => getDoc(doc(db(), "vocacional", `${uid}_${n}`)).then((s) => (s.exists() ? s.data() : null)).catch(() => null))),
+      getDoc(doc(db(), "entrenamiento", uid)).then((s) => (s.exists() ? s.data() : null)).catch((e) => { console.error(e); return null; }),
+    ]);
+    // El más reciente, si hizo el simulador más de una vez.
+    ps.sort((a: any, b: any) => (a.enviado?.toMillis?.() ?? 0) - (b.enviado?.toMillis?.() ?? 0));
+    S.psico = ps.length ? ps[ps.length - 1] : null;
+    S.chaside = areaDeChaside(voc.filter(Boolean) as any[]);
+    S.doc = ent;
+    S.cargado = true;
+  }
+
+  const clave = () => "plan-avance-" + (S.sesion?.uid ?? "anonimo");
+  function leerAv(): Av {
+    let local: Av = {};
+    try { local = JSON.parse(localStorage.getItem(clave()) || "{}"); } catch {}
+    const nube: Av = (S.doc?.av as Av) || {};
+    const r: Av = { ...local };
+    for (const [id, x] of Object.entries(nube)) {
+      const y = r[id];
+      if (!y || (x.v || 0) + (x.m || 0) > (y.v || 0) + (y.m || 0)) r[id] = x;
+    }
+    return r;
+  }
+  function guardarAvLocal(av: Av) { try { localStorage.setItem(clave(), JSON.stringify(av)); } catch {} }
+
+  function base() {
+    const s = S.sesion;
+    return { uid: s.uid, nombre: s.nombre, grupo: s.grupo, actualizado: serverTimestamp() };
+  }
+  async function guardarCarrera(area: string, carrera: string) {
+    const nuevo = !S.doc;
+    const d: any = { ...base(), area, carrera };
+    if (nuevo) Object.assign(d, { rondas: 0, dominados: 0, ultimaBien: 0, ultimaDe: 0, av: {} });
+    await setDoc(doc(db(), "entrenamiento", S.sesion.uid), d, { merge: true });
+    S.doc = { ...(S.doc ?? { rondas: 0, dominados: 0, ultimaBien: 0, ultimaDe: 0, av: {} }), area, carrera };
+  }
+  async function guardarRonda(av: Av, bien: number, de: number, total: number) {
+    const limpio: Av = {};
+    for (const [id, x] of Object.entries(av)) if (porId[id]) limpio[id] = { v: x.v || 0, m: x.m || 0, ultimo: x.ultimo === "v" ? "v" : "m" };
+    const dominados = Object.keys(limpio).filter((id) => dominado(limpio[id]) && poolActual().some((e) => e.id === id)).length;
+    await setDoc(doc(db(), "entrenamiento", S.sesion.uid), {
+      ...base(), area: S.doc.area, carrera: S.doc.carrera,
+      rondas: increment(1), dominados, ultimaBien: bien, ultimaDe: de, av: limpio,
+    }, { merge: true });
+    S.doc = { ...S.doc, av: limpio, dominados, rondas: (S.doc.rondas || 0) + 1 };
+    return { dominados, total };
+  }
+
+  const porId: Record<string, Ej> = Object.fromEntries(
+    [...EJERCICIOS, ...EJERCICIOS_AREA].map((e: any) => [e.id, e]),
+  );
+  function poolActual(): Ej[] {
+    const area = S.doc?.area;
+    return [...EJERCICIOS_AREA.filter((e) => e.area === area), ...EJERCICIOS] as Ej[];
+  }
+
+  // ─── Evaluación ───────────────────────────────────────────────────────────
+  function evaluacion() {
+    const r = S.psico;
+    if (!r) return null;
+    const porTipo = r.resp?.raz ? aciertosPorTipo(r.resp.raz, RAZ) : null;
+    return { r, porTipo, sit: typeof r.sit === "number" ? r.sit : undefined };
+  }
+
+  function consejos(r: any): string[] {
+    const tips: string[] = [];
+    if (r.raz / 16 < 0.7) tips.push("Practica series de números, analogías y problemas de proporciones. Si una pregunta se te atora, avanza y regresa al final.");
+    if (r.sit / 8 < 0.75) tips.push("En situaciones de trabajo, la mejor respuesta casi siempre resuelve el problema, avisa a tiempo y habla en privado antes de acusar.");
+    if (r.intP < 75) tips.push("En integridad, algunas de tus respuestas justifican saltarse reglas. Las empresas y escuelas revisan eso con mucho cuidado.");
+    if (r.mentira >= 2) tips.push("Contestaste como si nunca te hubieras equivocado. Las pruebas reales detectan cuando alguien responde para quedar bien: sé sincero.");
+    if (r.discOk < 8) tips.push("Dejaste renglones de personalidad sin contestar. En un examen real eso puede invalidar tu perfil.");
+    if (!tips.length) tips.push("Sigue así. Antes del examen real, duerme bien y lee completas las instrucciones.");
+    return tips;
+  }
+
+  function htmlEvaluacion(): string {
+    const ev = evaluacion();
+    const sim = document.getElementById("plan")?.dataset.simulador ?? "#";
+    if (!ev) return `<div class="panel"><p class="lbl">Tu evaluación</p>
+      <h2>Todavía no encontramos tu simulador psicométrico</h2>
+      <p class="gris">Si ya lo hiciste, revisa que entraste con la misma cuenta de Google. Si no, hazlo primero: con tu resultado el plan se ajusta a lo que más te falta.</p>
+      <div class="fila"><a class="btn" href="${esc(sim)}">Hacer el simulador</a></div>
+      <p class="gris">Mientras tanto, puedes practicar con los ejercicios de tu carrera.</p></div>`;
+    const r = ev.r;
+    const nivel = r.total >= 80 ? "Vas muy bien" : r.total >= 60 ? "Vas bien, con detalles por pulir" : "Te conviene practicar más";
+    const perfil = r.discOk > 0 ? DISC_INFO[r.perfil] : null;
+    const fecha = r.enviado?.toDate ? r.enviado.toDate().toLocaleDateString("es-MX", { day: "numeric", month: "long" }) : "";
+    const tipos = ev.porTipo
+      ? Object.entries(ev.porTipo).map(([t, x]: any) => `<div class="dato"><small>${esc(TIPOS_PLAN[t].n)}</small><span>${x.bien} de ${x.de}</span>${medidor(pct(x.bien, x.de))}</div>`).join("")
+      : "";
+    return `<div class="panel">
+      <p class="lbl">Tu evaluación${fecha ? " · " + esc(fecha) : ""}</p>
+      <div class="fila" style="align-items:flex-end;gap:18px"><p class="grande">${r.total}<span style="font-size:.4em;color:var(--gris)">/100</span></p><h2 style="flex:1;min-width:200px">${nivel}</h2></div>
+      <div class="rejilla">
+        <div class="dato"><small>Razonamiento</small><b>${r.raz}<span class="gris" style="font-size:.6em"> /16</span></b>${medidor(pct(r.raz, 16))}</div>
+        <div class="dato"><small>Situaciones de trabajo</small><b>${r.sit}<span class="gris" style="font-size:.6em"> /8</span></b>${medidor(pct(r.sit, 8))}</div>
+        <div class="dato"><small>Integridad</small><b>${r.intP}%</b>${medidor(r.intP)}</div>
+      </div>
+      ${tipos ? `<div><p class="lbl" style="margin-bottom:8px">Razonamiento por tipo</p><div class="rejilla">${tipos}</div></div>` : ""}
+      ${perfil ? `<div class="truco"><strong>Tu perfil de personalidad: ${esc(perfil.n)}.</strong> ${esc(perfil.t)} <br><strong>Para tu entrevista:</strong> ${esc(perfil.c)}</div>` : ""}
+      <div><p class="lbl" style="margin-bottom:8px">Qué te conviene trabajar</p><ul class="consejos">${consejos(r).map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>
+    </div>`;
+  }
+
+  // ─── Carrera ──────────────────────────────────────────────────────────────
+  function htmlCarrera(): string {
+    const actual = S.doc?.carrera ? `${S.doc.area}|${S.doc.carrera}` : "";
+    const sug = S.chaside ? areaPorId(S.chaside) : null;
+    const opciones = AREAS_PLAN.map((a) => `<optgroup label="${esc(a.nombre)}">${[...a.carreras, `Otra carrera de esta área`].map((c) => {
+      const v = `${a.id}|${c === "Otra carrera de esta área" ? "Otra: " + a.nombre : c}`;
+      return `<option value="${esc(v)}" ${v === actual ? "selected" : ""}>${esc(c)}</option>`;
+    }).join("")}</optgroup>`).join("");
+    return `<div class="panel">
+      <p class="lbl">Tu carrera</p>
+      <h2>${S.doc?.carrera ? "Vas a entrenar para " + esc(S.doc.carrera.replace(/^Otra: /, "el área ")) : "¿Qué quieres estudiar?"}</h2>
+      ${sug ? `<p class="truco">Tu test vocacional apuntó al área <strong>${esc(sug.nombre)}</strong>. Úsalo como pista; si ya decidiste otra carrera, elígela.</p>` : ""}
+      <div class="fila">
+        <select id="plan-carrera" aria-label="Carrera que quieres estudiar"><option value="">Elige tu carrera…</option>${opciones}</select>
+        <button class="btn ${S.doc?.carrera ? "sec" : ""}" id="plan-guardar-carrera">${S.doc?.carrera ? "Cambiar" : "Guardar"}</button>
+      </div>
+      <p class="tu" id="plan-err-carrera" aria-live="polite"></p>
+    </div>`;
+  }
+
+  // ─── Plan ─────────────────────────────────────────────────────────────────
+  function htmlPlan(): string {
+    const area = areaPorId(S.doc?.area);
+    if (!area) return "";
+    const ev = evaluacion();
+    const { debiles, plan } = prioridades(ev ? { porTipo: ev.porTipo ?? undefined, sit: ev.sit } : null, area.enfasis);
+    const av = leerAv();
+    const pool = poolActual();
+    const cuenta = (t: string | null) => { const d = pool.filter((e) => !t || e.t === t); return { n: d.length, d: d.filter((e) => dominado(av[e.id])).length }; };
+    const tot = cuenta(null);
+    const tarjeta = (t: string) => {
+      const c = cuenta(t), x = ev?.porTipo?.[t];
+      const porque = debiles.includes(t)
+        ? `<span class="chip">${t === "j" ? `Situaciones: ${ev?.sit} de 8` : `Sacaste ${x?.bien} de ${x?.de}`}</span>`
+        : `<span class="chip area">Clave en tu área</span>`;
+      return `<button class="tipo ${debiles.includes(t) ? "urge" : ""}" data-t="${t}"><b>${esc(TIPOS_PLAN[t].n)}</b>${porque}<small>${c.d} de ${c.n} dominados</small>${medidor(pct(c.d, c.n))}</button>`;
+    };
+    const otros = Object.keys(TIPOS_PLAN).filter((t) => !plan.includes(t));
+    const lista = plan.map((t: string) => NOMBRE_TIPO[t as keyof typeof NOMBRE_TIPO]);
+    return `<div class="panel">
+      <p class="lbl">Tu plan de práctica · ${esc(area.nombre)}</p>
+      <h2>Entrena primero: ${esc(lista.slice(0, 3).join(", "))}</h2>
+      <p class="gris">${esc(area.porque)} ${debiles.length ? "Empezamos por lo que te salió más bajo en el simulador." : ev ? "En el simulador no saliste bajo en ningún tipo: entrena lo que más pesa en tu área." : ""}</p>
+      <p class="gris">Llevas <strong>${tot.d} de ${tot.n}</strong> ejercicios dominados. Las rondas son de ${POR_RONDA} y dan prioridad a lo que todavía no dominas.</p>
+      <div class="fila"><button class="btn" id="plan-ronda">Empezar mi ronda personalizada</button></div>
+      <div class="tipos">${plan.map(tarjeta).join("")}</div>
+      ${otros.length ? `<details><summary class="gris" style="cursor:pointer">Practicar otro tipo</summary><div class="tipos" style="margin-top:10px">${otros.map((t) => `<button class="tipo" data-t="${t}"><b>${esc(TIPOS_PLAN[t].n)}</b><small>${cuenta(t).d} de ${cuenta(t).n} dominados</small></button>`).join("")}</div></details>` : ""}
+      <p class="gris" style="font-size:.85rem">Esta práctica no cuenta para tu calificación: es para que llegues listo a tu examen de admisión y a tus entrevistas.</p>
+    </div>`;
+  }
+
+  // ─── Cuenta ───────────────────────────────────────────────────────────────
+  function htmlCuenta(): string | null {
+    const s = S.sesion;
+    if (s === undefined || s?.cargando) return '<div class="panel"><p class="gris">Revisando tu cuenta…</p></div>';
+    if (s?.sinFirebase) return '<div class="panel"><p class="tu">Esta página no puede leer tu resultado en este momento. Avísale a tu profesor.</p></div>';
+    if (!s) return `<div class="panel"><h2>Entra con tu cuenta</h2><p>Usa la <strong>misma cuenta de Google</strong> con la que hiciste el simulador psicométrico.</p><div class="fila"><button class="btn" id="plan-entrar">Entrar con Google</button></div><p class="tu" id="plan-err"></p></div>`;
+    if (s.profe) return '<div class="panel"><p class="truco">Entraste como profesor. Esta página es para los alumnos: cada quien ve solo su resultado. Los avances de todos están en tu panel.</p></div>';
+    if (!s.ficha) return `<div class="panel"><p class="truco"><strong>Falta un paso:</strong> escribe tu nombre completo como aparece en lista y tu grupo. Solo se pregunta una vez.</p>
+      <div class="fila"><input id="plan-nom" placeholder="Nombre completo" maxlength="80" style="flex:1;min-width:200px"><input id="plan-gru" placeholder="Grupo (ej. 5.º A)" maxlength="30" style="width:170px"><button class="btn" id="plan-ficha">Guardar</button></div><p class="tu" id="plan-err"></p></div>`;
+    if (s.activo === false) return '<div class="panel"><p class="truco">Tu cuenta está desactivada: habla con tu profesor.</p></div>';
+    if (!S.cargado) return '<div class="panel"><p class="gris">Buscando tu evaluación…</p></div>';
+    return null;
+  }
+
+  function inicio() {
+    const el = raiz(); if (!el) return;
+    const c = htmlCuenta();
+    if (c) { el.innerHTML = c; enganchar(el); return; }
+    el.innerHTML = `<p class="gris" style="margin-bottom:12px">Hola, <strong>${esc(S.sesion.nombre)}</strong> · <button class="btn sec" id="plan-salir" style="padding:6px 10px;font-size:12px">No soy yo</button></p>`
+      + htmlEvaluacion() + htmlCarrera() + htmlPlan();
+    enganchar(el);
+  }
+
+  function enganchar(el: HTMLElement) {
+    el.querySelector("#plan-entrar")?.addEventListener("click", async () => {
+      try { const a = await alumno(); await a.entrarConGoogle(); }
+      catch (e) { console.error(e); const m = el.querySelector("#plan-err"); if (m) m.textContent = "No se pudo entrar con Google. Intenta de nuevo."; }
+    });
+    el.querySelector("#plan-salir")?.addEventListener("click", async () => { const a = await alumno(); await a.salir(); });
+    el.querySelector("#plan-ficha")?.addEventListener("click", async () => {
+      const n = (el.querySelector("#plan-nom") as HTMLInputElement).value.trim();
+      const g = (el.querySelector("#plan-gru") as HTMLInputElement).value.trim();
+      const err = el.querySelector("#plan-err")!;
+      if (n.length < 5 || n.indexOf(" ") < 0 || !g) { err.textContent = "Escribe tu nombre completo, con apellidos, y tu grupo."; return; }
+      try {
+        const a = await alumno();
+        const f = await a.crearMiFicha(S.sesion.user, n, g);
+        S.sesion = { ...S.sesion, ficha: true, activo: true, nombre: f.nombre, grupo: f.grupo };
+        await cargarTodo(S.sesion.uid); inicio();
+      } catch (e) { console.error(e); err.textContent = "No se pudo guardar. Intenta de nuevo."; }
+    });
+    el.querySelector("#plan-guardar-carrera")?.addEventListener("click", async (ev) => {
+      const v = (el.querySelector("#plan-carrera") as HTMLSelectElement).value;
+      const err = el.querySelector("#plan-err-carrera")!;
+      if (!v) { err.textContent = "Elige una carrera de la lista."; return; }
+      const [area, carrera] = [v.slice(0, 1), v.slice(2)];
+      (ev.currentTarget as HTMLButtonElement).disabled = true;
+      try { await guardarCarrera(area, carrera); inicio(); }
+      catch (e) { console.error(e); err.textContent = "No se pudo guardar tu carrera. Revisa tu internet."; (ev.currentTarget as HTMLButtonElement).disabled = false; }
+    });
+    el.querySelector("#plan-ronda")?.addEventListener("click", () => nuevaRonda(null));
+    el.querySelectorAll<HTMLElement>("[data-t]").forEach((b) => b.addEventListener("click", () => nuevaRonda(b.dataset.t!)));
+  }
+
+  // ─── Rondas ───────────────────────────────────────────────────────────────
+  function planActual(): string[] {
+    const area = areaPorId(S.doc?.area);
+    const ev = evaluacion();
+    return prioridades(ev ? { porTipo: ev.porTipo ?? undefined, sit: ev.sit } : null, area?.enfasis ?? []).plan;
+  }
+  function nuevaRonda(t: string | null) {
+    const pool = poolActual().filter((e) => !t || e.t === t);
+    const ids = armarRonda(pool, leerAv(), t ? [t] : planActual(), POR_RONDA);
+    jugar(barajar(ids), { t, repaso: false });
+  }
+
+  function jugar(ids: string[], ctx: { t: string | null; repaso: boolean }) {
+    const el = raiz(); if (!el) return;
+    const resp: Record<string, string> = {};
+    const orden: Record<string, string[]> = {};
+    ids.forEach((id) => { orden[id] = barajar(porId[id].o); });
+    let i = 0;
+    function pintar() {
+      const e = porId[ids[i]];
+      el!.innerHTML = `<div class="panel">
+        <div class="barra"><span class="num">${i + 1} / ${ids.length}</span><span class="progreso"><i style="width:${(i / ids.length) * 100}%"></i></span><span class="lbl">${esc(TIPOS_PLAN[e.t].n)}${e.area ? " · tu área" : ""}</span></div>
+        ${ctx.repaso ? '<p class="lbl">Repaso de errores</p>' : ""}
+        <p class="pregunta">${esc(e.q)}</p>
+        ${e.big ? `<p class="big">${esc(e.big)}</p>` : ""}
+        <div class="ops" role="group" aria-label="Opciones">${orden[e.id].map((o, k) => `<button class="op ${resp[e.id] === o ? "elegida" : ""}" data-k="${k}"><span class="l">${LETRAS[k]}</span><span>${esc(o)}</span></button>`).join("")}</div>
+        <div class="fila">${i > 0 ? '<button class="btn sec" id="plan-atras">← Anterior</button>' : ""}<button class="btn sec" id="plan-salir-ronda">Salir</button></div>
+      </div>`;
+      el!.querySelectorAll<HTMLElement>(".op").forEach((b) => b.addEventListener("click", () => {
+        resp[e.id] = orden[e.id][+b.dataset.k!];
+        b.classList.add("elegida");
+        setTimeout(() => { if (i < ids.length - 1) { i++; pintar(); } else terminar(); }, 180);
+      }));
+      el!.querySelector("#plan-atras")?.addEventListener("click", () => { i--; pintar(); });
+      el!.querySelector("#plan-salir-ronda")!.addEventListener("click", inicio);
+      subir();
+    }
+    function terminar() {
+      const av = leerAv();
+      const mal: string[] = [];
+      ids.forEach((id) => {
+        const bien = resp[id] === porId[id].o[0];
+        const r = av[id] || (av[id] = { v: 0, m: 0, ultimo: "m" });
+        if (bien) { r.v++; r.ultimo = "v"; } else { r.m++; r.ultimo = "m"; mal.push(id); }
+      });
+      guardarAvLocal(av);
+      resultado(ids, resp, mal, ctx);
+      registrar(av, ids.length - mal.length, ids.length);
+    }
+    pintar();
+  }
+
+  async function registrar(av: Av, bien: number, de: number) {
+    const el = () => document.getElementById("plan-reg");
+    if (el()) el()!.textContent = "Guardando tu avance…";
+    try {
+      const r = await guardarRonda(av, bien, de, poolActual().length);
+      if (el()) el()!.innerHTML = `✓ Guardado · dominas <strong>${r.dominados} de ${r.total}</strong> ejercicios de tu plan`;
+    } catch (e) {
+      console.error(e);
+      if (el()) el()!.textContent = "No se pudo guardar en línea (¿sin internet?). Tu avance quedó en este celular.";
+    }
+  }
+
+  function resultado(ids: string[], resp: Record<string, string>, mal: string[], ctx: { t: string | null; repaso: boolean }) {
+    const el = raiz(); if (!el) return;
+    const bien = ids.length - mal.length;
+    const tiposMal = [...new Set(mal.map((id) => porId[id].t))];
+    const mensaje = !mal.length
+      ? (ctx.repaso ? "¡Ya las dominas todas! Así se entrena: equivocarse, entender y volver a intentar." : "¡Perfecto! Sigue con otra ronda.")
+      : bien / ids.length >= 0.8 ? "Muy bien. Revisa tus errores y repítelos para dejarlos en cero."
+      : bien / ids.length >= 0.5 ? "Vas bien. Lee el truco de cada error antes de repetir."
+      : "Es normal al principio. Lee con calma cada explicación y repite: la segunda vez sale mejor.";
+    el.innerHTML = `<div class="panel centro">
+        <p class="lbl">${ctx.repaso ? "Resultado del repaso" : "Tu resultado"}</p>
+        <p class="grande">${bien}/${ids.length}</p>
+        <p>${mensaje}</p>
+        <p class="gris" id="plan-reg" aria-live="polite"></p>
+        <div class="fila" style="justify-content:center">
+          ${mal.length ? `<button class="btn" id="plan-rep">Repetir solo las que fallé (${mal.length})</button>` : ""}
+          <button class="btn ${mal.length ? "sec" : ""}" id="plan-nueva">Otra ronda</button>
+          <button class="btn sec" id="plan-volver">Volver a mi plan</button>
+        </div>
+      </div>
+      ${mal.length ? `<div class="panel"><h2>Lo que te faltó</h2>
+        ${mal.map((id) => { const e = porId[id]; return `<div class="error">
+          <p class="lbl">${esc(TIPOS_PLAN[e.t].n)}</p><h3>${esc(e.q)}</h3>
+          ${e.big ? `<p class="big">${esc(e.big)}</p>` : ""}
+          <p class="tu">✗ Elegiste: ${esc(resp[id] ?? "sin contestar")}</p>
+          <p class="ok">✓ Correcta: ${esc(e.o[0])}</p><p>${esc(e.x)}</p></div>`; }).join("")}
+        ${tiposMal.map((t) => `<p class="truco"><strong>Truco para ${esc(TIPOS_PLAN[t].n.toLowerCase())}:</strong> ${esc(TIPOS_PLAN[t].truco)}</p>`).join("")}
+      </div>` : ""}`;
+    el.querySelector("#plan-rep")?.addEventListener("click", () => jugar(barajar(mal), { ...ctx, repaso: true }));
+    el.querySelector("#plan-nueva")!.addEventListener("click", () => nuevaRonda(ctx.t));
+    el.querySelector("#plan-volver")!.addEventListener("click", inicio);
+    subir();
+  }
+
+  // ─── Sesión ───────────────────────────────────────────────────────────────
+  document.addEventListener("astro:page-load", async () => {
+    if (!raiz()) return;
+    S = { sesion: undefined, psico: null, chaside: null, doc: null, cargado: false };
+    if (!firebaseConfigurado()) { S.sesion = { sinFirebase: true }; inicio(); return; }
+    inicio();
+    const a = await alumno();
+    a.sesionPorRedireccion();
+    quitar?.();
+    quitar = a.observarSesion(async (us) => {
+      if (!us) { S.sesion = null; S.cargado = false; inicio(); return; }
+      const b = { user: us, uid: us.uid, correo: us.email ?? "" };
+      if (a.esProfesor(us)) { S.sesion = { ...b, profe: true }; inicio(); return; }
+      S.sesion = { ...b, cargando: true }; inicio();
+      try {
+        let f = await a.fichaDe(us.uid);
+        if (!f) {
+          const prev = await a.datosDelDiagnostico(us);
+          if (prev && prev.nombre && prev.grupo) f = await a.crearMiFicha(us, prev.nombre, prev.grupo);
+        }
+        S.sesion = f ? { ...b, ficha: true, activo: f.activo, nombre: f.nombre, grupo: f.grupo } : { ...b, ficha: false };
+        if (f) await cargarTodo(us.uid);
+      } catch (e) {
+        console.error(e);
+        S.sesion = { ...b, ficha: false, error: true };
+      }
+      inicio();
+    });
+  });
+  document.addEventListener("astro:before-swap", () => { quitar?.(); quitar = null; });
+</script>

@@ -296,9 +296,49 @@ service cloud.firestore {
     match /psicometrico/{registroId} {
       allow get: if esProfesor()
         || (request.auth != null && resource.data.uid == request.auth.uid);
-      allow list: if esProfesor();
+      // El alumno lista SOLO los suyos (la consulta debe filtrar uid == el suyo):
+      // así /lengua-y-comunicacion/mi-plan le entrega su resultado.
+      allow list: if esProfesor()
+        || (request.auth != null && resource.data.uid == request.auth.uid);
       allow create: if alumnoActivo() && psicoBienFormado();
       allow update, delete: if esProfesor();
+    }
+
+    // ─── Plan de práctica por carrera (Lengua y Comunicación) ────────────
+    //
+    // Un documento por alumno (/entrenamiento/<uid>) con la carrera que eligió
+    // y su avance en los ejercicios de /lengua-y-comunicacion/mi-plan. Mismo
+    // diseño que /gimnasio: lo escribe el propio alumno, nombre y grupo salen
+    // de su ficha y las rondas suben de una en una (o se quedan igual cuando
+    // solo cambia de carrera). No cuenta para la calificación.
+
+    function entBienFormado() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['uid', 'nombre', 'grupo', 'area', 'carrera', 'rondas',
+               'dominados', 'ultimaBien', 'ultimaDe', 'av', 'actualizado'])
+        && d.uid == request.auth.uid
+        && d.nombre == fichaAlumno().nombre
+        && d.grupo == fichaAlumno().grupo
+        && d.area in ['C', 'H', 'A', 'S', 'I', 'D', 'E']
+        && d.carrera is string && d.carrera.size() <= 80
+        && d.rondas is int && d.rondas >= 0
+        && d.dominados is int  && d.dominados >= 0 && d.dominados <= 250
+        && d.ultimaDe is int   && d.ultimaDe >= 0  && d.ultimaDe <= 10
+        && d.ultimaBien is int && d.ultimaBien >= 0 && d.ultimaBien <= d.ultimaDe
+        && d.av is map && d.av.size() <= 250
+        && d.actualizado == request.time;
+    }
+
+    match /entrenamiento/{alumnoId} {
+      allow get: if esProfesor()
+        || (request.auth != null && request.auth.uid == alumnoId);
+      allow list: if esProfesor();
+      allow create: if alumnoActivo() && alumnoId == request.auth.uid
+        && entBienFormado() && request.resource.data.rondas in [0, 1];
+      allow update: if alumnoActivo() && alumnoId == request.auth.uid
+        && entBienFormado()
+        && request.resource.data.rondas in [resource.data.rondas, resource.data.rondas + 1];
+      allow delete: if esProfesor();
     }
 
     // ─── Ojo Rápido en vivo (Lengua y Comunicación) ──────────────────────

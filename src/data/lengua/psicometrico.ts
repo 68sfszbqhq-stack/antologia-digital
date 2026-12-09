@@ -34,23 +34,25 @@ export const DISC_INFO: Record<string,{n:string;t:string;c:string}>={
  C:{n:'Cumplido',t:'Eres preciso, ordenado y cuidas la calidad.',c:'Muestra que también decides a tiempo aunque no tengas toda la información.'}
 };
 
-export const RAZ: {q:string;big?:string;o:string[];a:number;x?:string}[]=[
- {q:'Pie es a zapato como mano es a…',o:['dedo','guante','brazo','anillo'],a:1},
- {q:'Pincel es a pintor como bisturí es a…',o:['hospital','corte','cirujano','enfermera'],a:2},
- {q:'¿Qué número sigue?',big:'2 · 6 · 12 · 20 · 30 · ?',o:['40','36','44','42'],a:3,x:'Se suma 4, 6, 8, 10 y luego 12.'},
- {q:'¿Qué número sigue?',big:'81 · 27 · 9 · 3 · ?',o:['1','0','2','1.5'],a:0,x:'Cada número se divide entre 3.'},
- {q:'¿Qué número sigue?',big:'3 · 4 · 8 · 17 · 33 · ?',o:['49','66','58','50'],a:2,x:'Se suma 1, 4, 9, 16 y luego 25 (cuadrados).'},
- {q:'Sinónimo de EFÍMERO',o:['eterno','pasajero','frágil','oculto'],a:1},
- {q:'Antónimo de LOCUAZ',o:['hablador','nervioso','callado','sabio'],a:2},
- {q:'¿Qué palabra no pertenece al grupo?',o:['Metáfora','Hipérbole','Párrafo','Símil'],a:2,x:'Las otras tres son figuras retóricas.'},
- {q:'Todos los locutores tienen buena dicción. Ana tiene buena dicción. Por lo tanto…',o:['Ana es locutora','Ana puede ser locutora o no','Ana no es locutora','Todo el que tiene buena dicción es locutor'],a:1,x:'La regla no dice que solo los locutores tengan buena dicción.'},
- {q:'Un video dura 4 min 30 s. Si lo publicas en partes de 45 segundos, ¿cuántas partes salen?',o:['5','7','9','6'],a:3,x:'270 segundos entre 45 = 6.'},
- {q:'3 reporteros escriben 3 notas en 3 horas. ¿Cuántas notas escriben 6 reporteros en 6 horas?',o:['6','9','12','18'],a:2,x:'Cada reportero escribe 1 nota cada 3 horas: 6 reporteros × 2 notas = 12.'},
- {q:'Luis llegó antes que Marta. Pedro llegó después de Marta. Sofía llegó antes que Luis. ¿Quién llegó en tercer lugar?',o:['Luis','Marta','Pedro','Sofía'],a:1,x:'El orden es Sofía, Luis, Marta y Pedro.'},
- {q:'¿Qué letra sigue?',big:'A · C · F · J · O · ?',o:['T','V','U','S'],a:2,x:'Se avanzan 2, 3, 4, 5 y luego 6 letras.'},
- {q:'¿Qué figura sigue?',big:'↑ · → · ↓ · ?',o:['↑','←','↗','↓'],a:1,x:'La flecha gira un cuarto de vuelta cada vez.'},
- {q:'Completa la tabla.',big:'2 4 8 / 3 9 27 / 4 16 ?',o:['32','48','64','20'],a:2,x:'Cada fila multiplica por el primer número: 4 × 4 × 4 = 64.'},
- {q:'"El vocero declaró que la empresa no descarta aumentar sus precios." Esto significa que…',o:['los precios subirán seguro','los precios no subirán','es posible que los precios suban','los precios ya bajaron'],a:2,x:'"No descartar" deja la puerta abierta, pero no lo confirma.'}
+// t: tipo de razonamiento (mismas letras que el Gimnasio mental). Lo usa
+// /lengua-y-comunicacion/mi-plan para decirle al alumno qué practicar.
+export const RAZ: {t:string;q:string;big?:string;o:string[];a:number;x?:string}[]=[
+ {t:'a',q:'Pie es a zapato como mano es a…',o:['dedo','guante','brazo','anillo'],a:1},
+ {t:'a',q:'Pincel es a pintor como bisturí es a…',o:['hospital','corte','cirujano','enfermera'],a:2},
+ {t:'s',q:'¿Qué número sigue?',big:'2 · 6 · 12 · 20 · 30 · ?',o:['40','36','44','42'],a:3,x:'Se suma 4, 6, 8, 10 y luego 12.'},
+ {t:'s',q:'¿Qué número sigue?',big:'81 · 27 · 9 · 3 · ?',o:['1','0','2','1.5'],a:0,x:'Cada número se divide entre 3.'},
+ {t:'s',q:'¿Qué número sigue?',big:'3 · 4 · 8 · 17 · 33 · ?',o:['49','66','58','50'],a:2,x:'Se suma 1, 4, 9, 16 y luego 25 (cuadrados).'},
+ {t:'v',q:'Sinónimo de EFÍMERO',o:['eterno','pasajero','frágil','oculto'],a:1},
+ {t:'v',q:'Antónimo de LOCUAZ',o:['hablador','nervioso','callado','sabio'],a:2},
+ {t:'v',q:'¿Qué palabra no pertenece al grupo?',o:['Metáfora','Hipérbole','Párrafo','Símil'],a:2,x:'Las otras tres son figuras retóricas.'},
+ {t:'l',q:'Todos los locutores tienen buena dicción. Ana tiene buena dicción. Por lo tanto…',o:['Ana es locutora','Ana puede ser locutora o no','Ana no es locutora','Todo el que tiene buena dicción es locutor'],a:1,x:'La regla no dice que solo los locutores tengan buena dicción.'},
+ {t:'p',q:'Un video dura 4 min 30 s. Si lo publicas en partes de 45 segundos, ¿cuántas partes salen?',o:['5','7','9','6'],a:3,x:'270 segundos entre 45 = 6.'},
+ {t:'p',q:'3 reporteros escriben 3 notas en 3 horas. ¿Cuántas notas escriben 6 reporteros en 6 horas?',o:['6','9','12','18'],a:2,x:'Cada reportero escribe 1 nota cada 3 horas: 6 reporteros × 2 notas = 12.'},
+ {t:'l',q:'Luis llegó antes que Marta. Pedro llegó después de Marta. Sofía llegó antes que Luis. ¿Quién llegó en tercer lugar?',o:['Luis','Marta','Pedro','Sofía'],a:1,x:'El orden es Sofía, Luis, Marta y Pedro.'},
+ {t:'s',q:'¿Qué letra sigue?',big:'A · C · F · J · O · ?',o:['T','V','U','S'],a:2,x:'Se avanzan 2, 3, 4, 5 y luego 6 letras.'},
+ {t:'s',q:'¿Qué figura sigue?',big:'↑ · → · ↓ · ?',o:['↑','←','↗','↓'],a:1,x:'La flecha gira un cuarto de vuelta cada vez.'},
+ {t:'s',q:'Completa la tabla.',big:'2 4 8 / 3 9 27 / 4 16 ?',o:['32','48','64','20'],a:2,x:'Cada fila multiplica por el primer número: 4 × 4 × 4 = 64.'},
+ {t:'c',q:'"El vocero declaró que la empresa no descarta aumentar sus precios." Esto significa que…',o:['los precios subirán seguro','los precios no subirán','es posible que los precios suban','los precios ya bajaron'],a:2,x:'"No descartar" deja la puerta abierta, pero no lo confirma.'}
 ];
 
 // k: + conviene estar de acuerdo, - conviene estar en desacuerdo, L = escala de "quedar bien"

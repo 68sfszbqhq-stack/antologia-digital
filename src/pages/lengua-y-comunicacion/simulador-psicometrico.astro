@@ -19,7 +19,7 @@ const PSICO = { SECS, DISC, DISC_INFO, RAZ, INT, LIK, SIT };
       <h1>Simulador de pruebas psicométricas</h1>
       <p>Muchas empresas y escuelas aplican estas pruebas antes de contratar. Aquí practicas las cuatro más comunes en 25 minutos Al terminar, tus respuestas le llegan a tu profesor.</p>
     </header>
-    <section id="psico"><div id="psico-app"><p class="taller-footnote">Cargando el simulador…</p></div></section>
+    <section id="psico" data-plan={u('/lengua-y-comunicacion/mi-plan')}><div id="psico-app"><p class="taller-footnote">Cargando el simulador…</p></div></section>
   </div>
 </Layout>
 
@@ -312,7 +312,7 @@ function resultado(){
    <span class="lbl">Prueba terminada</span>
    <h2>¡Listo${n?', '+esc(n.split(' ')[0]):''}!</h2>
    <p class="envio" id="envio">${estadoEnvio()}</p>
-   <p>Tu profesor revisará tus respuestas y te dará tu resultado.</p>
+   <p>Tu resultado y tus ejercicios personalizados ya te esperan en <a href="${(document.getElementById('psico')||{}).dataset?.plan||'mi-plan'}" style="color:#fbbf24;font-weight:700">Mi evaluación y mi plan →</a></p>
   </div>`;
 }
 
