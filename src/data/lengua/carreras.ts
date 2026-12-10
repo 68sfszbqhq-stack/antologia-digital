@@ -42,7 +42,7 @@ export type Area = {
 
 export const AREAS_PLAN: Area[] = [
   { id: 'C', nombre: 'Administrativas y Contables',
-    carreras: ['Contaduría', 'Administración de empresas', 'Comercio internacional', 'Mercadotecnia', 'Finanzas', 'Turismo'],
+    carreras: ['Contaduría', 'Administración de empresas', 'Comercio internacional', 'Mercadotecnia', 'Finanzas', 'Turismo', 'Gastronomía'],
     enfasis: ['p', 'c', 'l'],
     porque: 'En estas carreras calculas porcentajes y ganancias, lees informes y decides con datos.' },
   { id: 'H', nombre: 'Humanísticas y Sociales',
