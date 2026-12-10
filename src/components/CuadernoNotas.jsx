@@ -221,6 +221,8 @@ function Cuaderno({ c, onError }) {
 
   // Criterio que se llena solo desde el Gimnasio mental (ver GimnasioEnCuaderno).
   const colGim = columnas.find((col) => col.fuente === 'gimnasio');
+  // Y desde el reto «Programa a Chispa» de Cultura Digital (ver ChispaEnCuaderno).
+  const colChispa = columnas.find((col) => col.fuente === 'chispa');
 
   const ponderado = columnas.some((col) => col.peso > 0);
   const sumaPesos = columnas.reduce((s, col) => s + (col.peso > 0 ? col.peso : 0), 0);
@@ -270,6 +272,14 @@ function Cuaderno({ c, onError }) {
             title="Columna /10 que se llena sola con el avance de cada alumno en el Gimnasio mental"
           >
             + Columna del Gimnasio mental
+          </BotonChico>
+        )}
+        {!colChispa && (
+          <BotonChico
+            onClick={() => guardar({ columnas: [...columnas, { id: 'cchispa', nombre: 'Programa a Chispa', max: 10, fuente: 'chispa' }] })}
+            title="Columna /10 que se llena sola con los niveles que cada alumno superó en el reto Programa a Chispa (Módulo 2.4)"
+          >
+            + Columna de Programa a Chispa
           </BotonChico>
         )}
         <label className="ml-auto flex items-center gap-2 text-xs font-mono-tech text-slate-400 cursor-pointer select-none">
@@ -436,6 +446,7 @@ function Cuaderno({ c, onError }) {
       </div>
 
       {colGim && <GimnasioEnCuaderno c={c} col={colGim} guardar={guardar} />}
+      {colChispa && <ChispaEnCuaderno c={c} col={colChispa} guardar={guardar} />}
 
       <p className="text-[11px] text-slate-600 leading-relaxed mt-4">
         Cada calificación se guarda sola al salir de la casilla. <b>Enter</b> baja al siguiente alumno;
@@ -615,6 +626,192 @@ function GimnasioEnCuaderno({ c, col, guardar }) {
       ) : (
         !sueltos.length && <p className="text-sm text-slate-500">Nadie de este grupo ha practicado todavía con su cuenta.</p>
       )}
+    </div>
+  );
+}
+
+/* ── Programa a Chispa → cuaderno ────────────────────────────────
+ *
+ * Igual que el Gimnasio: los alumnos guardan su avance en /retochispa/<uid>
+ * desde el juego del Módulo 2.4 (ver src/lib/retoChispa.ts). Aquí se pasa a la
+ * columna: niveles superados ÷ 13 × 10, y SOLO SUBE. Las cuentas se emparejan
+ * por nombre una vez y quedan en `vinculosChispa: { <uid>: <alumnoId> }`.
+ * El profesor puede abrir el código con el que el alumno superó cada nivel.
+ */
+const NIVELES_CHISPA = [
+  ['un-comando', 'Tu primer comando'], ['un-paso', 'Un paso'], ['secuencia', 'Camina más'],
+  ['interruptor', 'Enciende la luz'], ['un-giro', 'Tu primer giro'], ['giros', 'Gira y activa'],
+  ['for', 'Repite con for'], ['func', 'Tu propio comando'], ['if', 'Decide con if'],
+  ['else', 'Si no… (else)'], ['while', 'Mientras… (while)'], ['variables', 'La espiral'],
+  ['laberinto', 'El laberinto'],
+];
+const TOTAL_CHISPA = NIVELES_CHISPA.length;
+
+function ChispaEnCuaderno({ c, col, guardar }) {
+  const [docs, setDocs] = useState(null);
+  const [error, setError] = useState('');
+  const [viendo, setViendo] = useState(null); // alumnoId con el código abierto
+  const alumnos = c.alumnos ?? [];
+  const vinculos = c.vinculosChispa ?? {};
+
+  useEffect(() => onSnapshot(
+    collection(db(), 'retochispa'),
+    (s) => setDocs(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+    (e) => setError(`No se pudo leer Programa a Chispa (${e?.code ?? e}).`),
+  ), []);
+
+  const gc = grupoCorto(c.grupo);
+  const delGrupo = useMemo(
+    () => (docs ?? []).filter((d) => { const g = grupoCorto(d.grupo); return !gc || !g || g === gc; }),
+    [docs, gc],
+  );
+
+  // Empareja lo seguro y sube las notas que mejoraron, en una sola escritura.
+  useEffect(() => {
+    if (!docs) return;
+    const cambios = {};
+    const v = { ...vinculos };
+    for (const d of delGrupo) {
+      if (v[d.id]) continue;
+      const t = palabras(d.nombre);
+      if (t.length < 2) continue;
+      const cand = alumnos.filter((a) => t.every((p) => palabras(a.nombre).includes(p)));
+      if (cand.length === 1) { v[d.id] = cand[0].id; cambios[`vinculosChispa.${d.id}`] = cand[0].id; }
+    }
+    const mejor = {};
+    for (const [uid, aId] of Object.entries(v)) {
+      const d = docs.find((x) => x.id === uid);
+      if (d) mejor[aId] = Math.max(mejor[aId] ?? 0, d.niveles || 0);
+    }
+    for (const [aId, niv] of Object.entries(mejor)) {
+      if (!alumnos.some((a) => a.id === aId)) continue;
+      const nota = Math.round((niv / TOTAL_CHISPA) * 100) / 10;
+      const actual = c.notas?.[aId]?.[col.id];
+      if (nota > 0 && (typeof actual !== 'number' || actual < nota)) cambios[`notas.${aId}.${col.id}`] = nota;
+    }
+    if (Object.keys(cambios).length) guardar(cambios);
+  }, [docs, c.notas, c.vinculosChispa]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (error) return <Aviso>{error}</Aviso>;
+  if (!docs) return null;
+
+  const porUid = Object.fromEntries(docs.map((d) => [d.id, d]));
+  const sueltos = delGrupo.filter((d) => !vinculos[d.id]);
+  // Por alumno: la cuenta con más niveles (algunos tienen dos).
+  const filas = alumnos.map((a) => {
+    const cuentas = Object.entries(vinculos).filter(([uid, aId]) => aId === a.id && porUid[uid]).map(([uid]) => porUid[uid]);
+    const mejor = cuentas.length ? cuentas.reduce((x, y) => ((y.niveles || 0) > (x.niveles || 0) ? y : x)) : null;
+    return { a, cuentas, mejor };
+  }).sort((x, y) => (y.mejor?.niveles ?? -1) - (x.mejor?.niveles ?? -1));
+  const terminaron = filas.filter((f) => f.mejor?.niveles === TOTAL_CHISPA).length;
+  const empezaron = filas.filter((f) => f.mejor).length;
+  const fecha = (t) => t?.toDate?.().toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) ?? '—';
+
+  return (
+    <div className={`${caja} p-5 mt-5`}>
+      <h3 className="text-base font-bold text-white mb-1">Programa a Chispa</h3>
+      <p className="text-xs text-slate-400 mb-4">
+        La columna «{col.nombre}» se llena sola: niveles superados ÷ {TOTAL_CHISPA} × 10, y solo sube.{' '}
+        <span className="text-slate-300">Terminaron los {TOTAL_CHISPA}: <b className="text-emerald-300">{terminaron}</b> · Han jugado con su cuenta: <b>{empezaron}</b> de {alumnos.length}.</span>
+      </p>
+
+      {sueltos.length > 0 && (
+        <div className="mb-5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4">
+          <p className="text-sm text-amber-200 mb-3">
+            {sueltos.length === 1 ? 'Una cuenta jugó' : `${sueltos.length} cuentas jugaron`} y no sé de quién son en tu lista.
+            Elige una vez y queda guardado:
+          </p>
+          <div className="flex flex-col gap-2">
+            {sueltos.map((d) => (
+              <label key={d.id} className="flex flex-wrap items-center gap-3 text-sm text-slate-200">
+                <span className="min-w-[14rem]">{d.nombre} <span className="text-slate-500 text-xs">({d.grupo} · {d.niveles}/{TOTAL_CHISPA} niveles)</span></span>
+                <select
+                  defaultValue=""
+                  onChange={(e) => e.target.value && guardar({ [`vinculosChispa.${d.id}`]: e.target.value })}
+                  className="bg-white/5 border border-white/10 rounded-lg px-2 py-1.5 text-sm text-white"
+                >
+                  <option value="">¿Quién es?</option>
+                  {alumnos.map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
+                </select>
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-xs font-mono-tech text-slate-500">
+              <th className="py-2 pr-3 font-normal">Alumno</th>
+              <th className="py-2 px-3 font-normal text-center">Niveles</th>
+              <th className="py-2 px-3 font-normal">Avance</th>
+              <th className="py-2 px-3 font-normal">Última vez</th>
+              <th className="py-2 pl-3 font-normal" />
+            </tr>
+          </thead>
+          <tbody>
+            {filas.map(({ a, cuentas, mejor }) => (
+              <React.Fragment key={a.id}>
+                <tr className="border-t border-white/5">
+                  <td className="py-2 pr-3 text-white">{a.nombre}</td>
+                  <td className="py-2 px-3 text-center font-mono-tech">
+                    {mejor ? (
+                      <span className={mejor.niveles === TOTAL_CHISPA ? 'text-emerald-300' : ''}>
+                        {mejor.niveles}/{TOTAL_CHISPA}{mejor.niveles === TOTAL_CHISPA && ' ✓'}
+                      </span>
+                    ) : <span className="text-slate-600">—</span>}
+                  </td>
+                  <td className="py-2 px-3">
+                    <div className="flex gap-0.5">
+                      {NIVELES_CHISPA.map(([id, titulo], i) => (
+                        <span
+                          key={id}
+                          title={`${i + 1}. ${titulo}`}
+                          className={`w-3 h-3 rounded-sm ${mejor?.hechos?.includes(id) ? 'bg-violet-400' : 'bg-white/10'}`}
+                        />
+                      ))}
+                    </div>
+                  </td>
+                  <td className="py-2 px-3 text-slate-400 text-xs">{mejor ? fecha(mejor.actualizado) : 'No ha jugado con su cuenta'}</td>
+                  <td className="py-2 pl-3 text-right whitespace-nowrap">
+                    {mejor && (
+                      <>
+                        <button onClick={() => setViendo(viendo === a.id ? null : a.id)} className="text-xs text-violet-300 hover:text-white mr-3">
+                          {viendo === a.id ? 'ocultar' : 'ver código'}
+                        </button>
+                        <button
+                          onClick={() => guardar(Object.fromEntries(cuentas.map((d) => [`vinculosChispa.${d.id}`, deleteField()])))}
+                          title={`Desemparejar (su cuenta: «${cuentas.map((d) => d.nombre).join('», «')}»)`}
+                          className="text-xs text-slate-600 hover:text-rose-400"
+                        >
+                          no es
+                        </button>
+                      </>
+                    )}
+                  </td>
+                </tr>
+                {viendo === a.id && mejor && (
+                  <tr>
+                    <td colSpan={5} className="pb-4">
+                      <div className="grid sm:grid-cols-2 gap-3">
+                        {NIVELES_CHISPA.filter(([id]) => mejor.hechos?.includes(id)).map(([id, titulo]) => (
+                          <div key={id} className="rounded-lg bg-black/30 border border-white/10 p-3">
+                            <p className="text-[11px] font-mono-tech text-violet-300 mb-1">
+                              Nivel {NIVELES_CHISPA.findIndex(([x]) => x === id) + 1}: {titulo}
+                            </p>
+                            <pre className="text-xs text-slate-200 whitespace-pre-wrap font-mono">{(mejor.soluciones?.[id] || '(sin código guardado)').trim()}</pre>
+                          </div>
+                        ))}
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </React.Fragment>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

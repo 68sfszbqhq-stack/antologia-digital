@@ -183,6 +183,34 @@ caso("El alumno no abre la votación", "DENY", "update", "/config/lyc", googleDe
 caso("El profesor sí abre la votación", "ALLOW", "update", "/config/lyc", profesor(),
      { data: { activa: RONDA, quizzes: [1] } });
 
+// ─── Programa a Chispa (Módulo 2.4) ─────────────────────────────────────────
+const CHISPA = { uid: UID, nombre: FICHA.nombre, grupo: FICHA.grupo,
+                 hechos: ["un-comando", "un-paso"], niveles: 2,
+                 soluciones: { "un-comando": "avanzar()", "un-paso": "avanzar()" },
+                 actualizado: AHORA };
+caso("Chispa: guarda su avance", "ALLOW", "create", `/retochispa/${UID}`, googleDe(),
+     { data: CHISPA, mocks: conFicha });
+caso("Chispa: sube de nivel", "ALLOW", "update", `/retochispa/${UID}`, googleDe(),
+     { data: { ...CHISPA, hechos: [...CHISPA.hechos, "for"], niveles: 3 }, actual: CHISPA, mocks: conFicha });
+caso("Chispa: no pierde niveles", "DENY", "update", `/retochispa/${UID}`, googleDe(),
+     { data: { ...CHISPA, hechos: ["for"], niveles: 1, soluciones: {} }, actual: CHISPA, mocks: conFicha });
+caso("Chispa: no a nombre de otro", "DENY", "create", `/retochispa/${OTRO}`, googleDe(),
+     { data: CHISPA, mocks: conFicha });
+caso("Chispa: nombre inventado, no", "DENY", "create", `/retochispa/${UID}`, googleDe(),
+     { data: { ...CHISPA, nombre: "Otro" }, mocks: conFicha });
+caso("Chispa: nivel que no existe, no", "DENY", "create", `/retochispa/${UID}`, googleDe(),
+     { data: { ...CHISPA, hechos: ["un-comando", "nivel-99"] }, mocks: conFicha });
+caso("Chispa: nivel repetido, no", "DENY", "create", `/retochispa/${UID}`, googleDe(),
+     { data: { ...CHISPA, hechos: ["un-paso", "un-paso"] }, mocks: conFicha });
+caso("Chispa: contador falso, no", "DENY", "create", `/retochispa/${UID}`, googleDe(),
+     { data: { ...CHISPA, niveles: 13 }, mocks: conFicha });
+caso("Chispa: sin ficha no guarda", "DENY", "create", `/retochispa/${UID}`, googleDe(),
+     { data: CHISPA, mocks: [existe(`${DB}/alumnos/${UID}`, false)] });
+caso("Chispa: no ve el de otro", "DENY", "get", `/retochispa/${OTRO}`, googleDe(), { actual: { ...CHISPA, uid: OTRO } });
+caso("Chispa: el alumno no lista", "DENY", "list", `/retochispa/${UID}`, googleDe());
+caso("Chispa: el profesor sí lista", "ALLOW", "list", `/retochispa/${UID}`, profesor());
+caso("Chispa: el alumno no borra", "DENY", "delete", `/retochispa/${UID}`, googleDe(), { actual: CHISPA });
+
 // ─── Taller 3D ───────────────────────────────────────────────────────────────
 const CAPTURA = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==";
 const TALLER = { uid: UID, nombre: FICHA.nombre, grupo: FICHA.grupo, armado: "escritorio",

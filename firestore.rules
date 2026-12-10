@@ -398,6 +398,50 @@ service cloud.firestore {
       allow delete: if esProfesor();
     }
 
+    // ─── Programa a Chispa (Cultura Digital, Módulo 2.4) ──────────────────
+    //
+    // Un documento por alumno (/retochispa/<uid>) con los niveles que superó
+    // y el código de cada uno. Lo escribe el propio alumno desde el juego; el
+    // nombre y el grupo salen de su ficha. `hechos` SOLO CRECE: una lista que
+    // pierda niveles se rechaza. Las reglas no pueden saber si un nivel se
+    // superó de verdad; para eso está el código guardado, que el profesor
+    // revisa. Lo lee el cuaderno de notas y llena la columna «Programa a Chispa».
+
+    function nivelesChispa() {
+      return ['un-comando', 'un-paso', 'secuencia', 'interruptor', 'un-giro',
+              'giros', 'for', 'func', 'if', 'else', 'while', 'variables',
+              'laberinto'];
+    }
+
+    function chispaBienFormado() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['uid', 'nombre', 'grupo', 'hechos', 'niveles',
+               'soluciones', 'actualizado'])
+        && d.uid == request.auth.uid
+        && d.nombre == fichaAlumno().nombre
+        && d.grupo == fichaAlumno().grupo
+        && d.hechos is list && d.hechos.size() >= 1
+        && d.hechos.size() <= nivelesChispa().size()
+        && d.hechos.toSet().size() == d.hechos.size()
+        && d.hechos.hasOnly(nivelesChispa())
+        && d.niveles == d.hechos.size()
+        && d.soluciones is map
+        && d.soluciones.keys().hasOnly(d.hechos)
+        && d.actualizado == request.time;
+    }
+
+    match /retochispa/{alumnoId} {
+      allow get: if esProfesor()
+        || (request.auth != null && request.auth.uid == alumnoId);
+      allow list: if esProfesor();
+      allow create: if alumnoActivo() && alumnoId == request.auth.uid
+        && chispaBienFormado();
+      allow update: if alumnoActivo() && alumnoId == request.auth.uid
+        && chispaBienFormado()
+        && request.resource.data.hechos.hasAll(resource.data.hechos);
+      allow delete: if esProfesor();
+    }
+
     match /ojoSalas/{codigo} {
       allow get: if esProfesor() || alumnoActivo();
       allow list: if esProfesor();

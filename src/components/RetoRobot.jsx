@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { analizarTexto, ejecutar, conceptosUsados, ErrorCodigo } from '../lib/reto-robot/lenguaje.js';
 import { crearMundo } from '../lib/reto-robot/mundo.js';
 import { NIVELES, NOMBRE_CONCEPTO } from '../lib/reto-robot/niveles.js';
+import { firebaseConfigurado } from '../lib/firebase-config';
 
 /* Reto del Módulo 2.4: «Programa a Chispa».
  *
@@ -13,8 +14,13 @@ import { NIVELES, NOMBRE_CONCEPTO } from '../lib/reto-robot/niveles.js';
  * la interfaz: mapa en SVG, editor, botones de comandos y animación.
  *
  * El progreso y el código de cada nivel se guardan en el navegador
- * (localStorage). No usa Firebase: para entregar, el alumno copia sus
- * soluciones con el botón del final.
+ * (localStorage). Si además el alumno entró con su cuenta (arriba, en
+ * AccesoAlumno), cada nivel superado se sube a /retochispa/<uid> con el código
+ * que lo resolvió, y el profesor lo ve en su cuaderno de notas. Al entrar se
+ * juntan los dos lados: lo jugado antes en este navegador se sube, y lo que ya
+ * estaba en la nube aparece aquí. Ver src/lib/retoChispa.ts.
+ *
+ * Sin Firebase o sin cuenta, funciona igual que antes, solo en el navegador.
  */
 
 const MARCA = 'antologia:reto-robot';
@@ -79,6 +85,78 @@ export default function RetoRobot() {
   const [copiado, setCopiado] = useState('');
   const editorRef = useRef(null);
   const timerRef = useRef(null);
+
+  // ─── Nube: quién está identificado y sincronizar su avance ───────────────
+  // null: sin cuenta · { user, ficha }: puede guardar · 'nada': sin Firebase
+  const [alumno, setAlumno] = useState(firebaseConfigurado() ? null : 'nada');
+  const [nube, setNube] = useState(''); // '', 'guardando', 'ok', 'error'
+  // Niveles que la nube ya tiene, como texto ordenado; null: aún no se sabe.
+  const [enNube, setEnNube] = useState(null);
+
+  useEffect(() => {
+    if (!firebaseConfigurado()) return undefined;
+    let dejar = () => {};
+    let vivo = true;
+    import('../lib/alumno').then(({ observarSesion, fichaDe, esProfesor }) => {
+      if (!vivo) return;
+      dejar = observarSesion(async (u) => {
+        setEnNube(null);
+        if (!u || esProfesor(u)) { setAlumno(null); return; }
+        try {
+          const ficha = await fichaDe(u.uid);
+          setAlumno(ficha?.activo ? { user: u, ficha } : null);
+        } catch {
+          setAlumno(null);
+        }
+      });
+    }).catch(() => {});
+    return () => { vivo = false; dejar(); };
+  }, []);
+
+  // Al entrar: traer lo de la nube y juntarlo con lo local.
+  useEffect(() => {
+    if (!alumno || alumno === 'nada') return;
+    let vivo = true;
+    import('../lib/retoChispa').then(({ leerAvanceChispa }) => leerAvanceChispa(alumno.user.uid))
+      .then((remoto) => {
+        if (!vivo) return;
+        setEnNube(remoto ? [...remoto.hechos].sort().join(',') : '');
+        if (!remoto) return;
+        setProgreso((p) => {
+          const hechos = [...p.hechos];
+          const codigo = { ...p.codigo };
+          const soluciones = { ...(p.soluciones ?? {}) };
+          for (const id of remoto.hechos) {
+            if (!hechos.includes(id)) hechos.push(id);
+            if (!remoto.soluciones[id]) continue;
+            if (codigo[id] == null) codigo[id] = remoto.soluciones[id];
+            if (soluciones[id] == null) soluciones[id] = remoto.soluciones[id];
+          }
+          if (hechos.length === p.hechos.length) return p;
+          const n = { ...p, hechos, codigo, soluciones };
+          guardarProgreso(n);
+          return n;
+        });
+      })
+      .catch(() => { if (vivo) setNube('error'); });
+    return () => { vivo = false; };
+  }, [alumno]);
+
+  // Subir cuando hay niveles nuevos que la nube no tiene.
+  useEffect(() => {
+    if (!alumno || alumno === 'nada' || enNube === null) return;
+    const validos = progreso.hechos.filter((id) => NIVELES.some((n) => n.id === id));
+    const clave = [...validos].sort().join(',');
+    if (!validos.length || clave === enNube) return;
+    setNube('guardando');
+    import('../lib/retoChispa')
+      .then(({ guardarAvanceChispa }) => guardarAvanceChispa(alumno.user, alumno.ficha, {
+        hechos: validos,
+        soluciones: { ...progreso.codigo, ...(progreso.soluciones ?? {}) },
+      }))
+      .then(() => { setEnNube(clave); setNube('ok'); })
+      .catch(() => setNube('error'));
+  }, [alumno, enNube, progreso.hechos]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const parar = useCallback(() => {
     clearInterval(timerRef.current);
@@ -171,7 +249,11 @@ export default function RetoRobot() {
   function marcarHecho() {
     setProgreso((p) => {
       if (p.hechos.includes(nivel.id)) return p;
-      const n = { ...p, hechos: [...p.hechos, nivel.id] };
+      const n = {
+        ...p,
+        hechos: [...p.hechos, nivel.id],
+        soluciones: { ...(p.soluciones ?? {}), [nivel.id]: codigo },
+      };
       guardarProgreso(n);
       return n;
     });
@@ -457,6 +539,21 @@ export default function RetoRobot() {
       <div className="mt-8 pt-6 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-slate-400 max-w-xl">
           Tu avance y tu código se guardan en este navegador. Cuando termines, copia tus soluciones y pégalas en tu entrega junto con una captura.
+          {alumno && alumno !== 'nada' && (
+            <span className="block mt-2 text-emerald-300">
+              ☁️ Tu profesor ve tu avance: <strong>{alumno.ficha.nombre}</strong> · {alumno.ficha.grupo}
+              {nube === 'guardando' && ' · guardando…'}
+              {nube === 'ok' && ' · guardado ✓'}
+            </span>
+          )}
+          {alumno && alumno !== 'nada' && nube === 'error' && (
+            <span className="block mt-1 text-amber-300">No se pudo guardar en la nube. Revisa tu internet; tu avance sigue en este navegador.</span>
+          )}
+          {alumno === null && (
+            <span className="block mt-2 text-amber-300">
+              Entra con tu cuenta (arriba, al inicio de la sesión) para que tu profesor vea los niveles que llevas.
+            </span>
+          )}
         </p>
         <div className="text-right">
           <button type="button" onClick={copiarSoluciones} className="px-4 py-2.5 rounded-xl text-xs font-mono-tech bg-violet-500/15 border border-violet-500/40 text-violet-200 hover:bg-violet-500/25">
