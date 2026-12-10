@@ -80,7 +80,11 @@ const GIM = { TIPOS, EJERCICIOS };
   import { db, firebaseConfigurado } from "../../lib/firebase";
 
   const w = window as any;
-  const alumno = () => import("../../lib/alumno");
+  // Se carga de una vez: al tocar «Entrar con Google» el módulo ya tiene que
+  // estar listo, sin esperas, o el iPhone bloquea la ventana (ver google-auth.ts).
+  let alumnoListo: any = null;
+  const alumno = () => (alumnoListo ? Promise.resolve(alumnoListo) : import("../../lib/alumno").then((m) => (alumnoListo = m)));
+  alumno();
   let quitar: null | (() => void) = null;
   let sesion: any = null;
 
@@ -91,7 +95,7 @@ const GIM = { TIPOS, EJERCICIOS };
 
   w.gimNube = {
     sesion: () => sesion,
-    entrar: async () => { const a = await alumno(); await a.entrarConGoogle(); },
+    entrar: async () => { const a = alumnoListo ?? await alumno(); await a.entrarConGoogle(); },
     salir: async () => { const a = await alumno(); await a.salir(); },
     crearFicha: async (nombre: string, grupo: string) => {
       const a = await alumno();

@@ -100,7 +100,12 @@ const PSICO = { SECS, DISC, DISC_INFO, RAZ, INT, LIK, SIT };
   import { db, firebaseConfigurado } from "../../lib/firebase";
 
   const w = window as any;
-  const alumno = () => import("../../lib/alumno");
+  // Se carga de una vez al abrir la página: al tocar «Entrar con Google» el
+  // módulo ya tiene que estar listo, sin esperas. Si no, el iPhone bloquea la
+  // ventana de Google (ver src/lib/google-auth.ts).
+  let alumnoListo: any = null;
+  const alumno = () => (alumnoListo ? Promise.resolve(alumnoListo) : import("../../lib/alumno").then((m) => (alumnoListo = m)));
+  alumno();
   let quitar: null | (() => void) = null;
 
   function avisar(estado: any) {
@@ -109,7 +114,7 @@ const PSICO = { SECS, DISC, DISC_INFO, RAZ, INT, LIK, SIT };
   }
 
   w.psicoEntrar = async () => {
-    const { entrarConGoogle } = await alumno();
+    const { entrarConGoogle } = alumnoListo ?? await alumno();
     await entrarConGoogle();
   };
   w.psicoSalir = async () => {

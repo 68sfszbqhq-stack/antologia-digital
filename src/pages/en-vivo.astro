@@ -161,7 +161,12 @@ import Layout from "../layouts/Layout.astro";
   let turno = 0; // descarta respuestas viejas si config cambia dos veces seguidas
 
   const vivo = () => import("../lib/lyc-vivo");
-  const alumno = () => import("../lib/alumno");
+  // Se carga de una vez al abrir la página: al tocar «Entrar con Google» el
+  // módulo ya tiene que estar listo, sin esperas. Si no, el iPhone bloquea la
+  // ventana de Google (ver src/lib/google-auth.ts).
+  let alumnoListo: any = null;
+  const alumno = () => (alumnoListo ? Promise.resolve(alumnoListo) : import("../lib/alumno").then((m) => (alumnoListo = m)));
+  alumno();
 
   function solo(id: string) {
     for (const e of ESTADOS) {
@@ -387,7 +392,7 @@ import Layout from "../layouts/Layout.astro";
 
   function preparar() {
     $("ev-google").onclick = async () => {
-      const { entrarConGoogle, mensajeDeError } = await alumno();
+      const { entrarConGoogle, mensajeDeError } = alumnoListo ?? await alumno();
       $("ev-login-error").hidden = true;
       try { await entrarConGoogle(); }
       catch (e) { error("ev-login-error", mensajeDeError(e)); }

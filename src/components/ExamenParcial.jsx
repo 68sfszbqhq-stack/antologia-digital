@@ -20,7 +20,11 @@ import { u } from '../lib/url';
  * /examen/revisar, que es del profesor. */
 
 const caja = 'glass-card rounded-2xl border border-white/10';
-const alumno = () => import('../lib/alumno');
+// Se carga de una vez: al tocar «Entrar con Google» el módulo ya tiene que
+// estar listo, sin esperas, o el iPhone bloquea la ventana (ver google-auth.ts).
+let alumnoListo = null;
+const alumno = () => (alumnoListo ? Promise.resolve(alumnoListo) : import('../lib/alumno').then((m) => (alumnoListo = m)));
+if (typeof window !== 'undefined') alumno();
 const examenLib = () => import('../lib/examen');
 
 function revolver(lista) {
@@ -538,7 +542,7 @@ function Login() {
       <p className="text-sm text-slate-400 mt-2">La misma de tu evaluación diagnóstica.</p>
       <button onClick={async () => {
                 setMsg('');
-                const a = await alumno();
+                const a = alumnoListo ?? await alumno();
                 try { await a.entrarConGoogle(); } catch (e) { setMsg(a.mensajeDeError(e)); }
               }}
               className="w-full rounded-xl bg-white text-slate-800 font-semibold px-6 py-3.5 mt-5">

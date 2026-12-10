@@ -263,6 +263,10 @@ export function mensajeDiagnostico(e: any): string {
   switch (e?.code) {
     case "auth/popup-blocked":
       return "Tu navegador bloqueó la ventana de Google. Vuelve a tocar el botón: esta vez te va a mandar a Google y te va a regresar aquí.";
+    case "antologia/abrir-en-safari":
+      return "Estás dentro de WhatsApp (u otra app) y ahí Google no deja entrar. Toca ··· o el ícono de compartir y elige «Abrir en Safari»; entra desde ahí.";
+    case "antologia/ventana-bloqueada-ios":
+      return "Tu iPhone bloqueó la ventana de Google. Vuelve a tocar el botón. Si sigue, en Ajustes › Safari apaga «Bloquear ventanas» y prueba de nuevo.";
     case "auth/web-storage-unsupported":
       return "Tu navegador tiene bloqueadas las cookies y sin eso no se puede entrar. Actívalas en los ajustes, o abre esta página fuera del modo privado.";
     case "auth/popup-closed-by-user":

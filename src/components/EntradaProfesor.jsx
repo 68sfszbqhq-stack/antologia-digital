@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import {
   signInWithEmailAndPassword, sendPasswordResetEmail, setPersistence,
-  browserLocalPersistence, GoogleAuthProvider, signInWithPopup, signInWithRedirect,
+  browserLocalPersistence,
 } from 'firebase/auth';
 import { auth } from '../lib/firebase';
+import { entrarConGoogle } from '../lib/google-auth';
+import { mensajeDeError } from '../lib/alumno';
 
 /* La pantalla de entrada de los paneles del profesor (/coordinacion y
  * /calificaciones). Vive aparte para que las dos puertas se comporten igual.
@@ -57,24 +59,11 @@ export default function EntradaProfesor({ titulo, error }) {
           setOcupado(true);
           setMsg('');
           try {
-            await setPersistence(auth(), browserLocalPersistence);
-            const prov = new GoogleAuthProvider();
-            prov.setCustomParameters({ prompt: 'select_account' });
-            try {
-              await signInWithPopup(auth(), prov);
-            } catch (e) {
-              // Igual que del lado del alumno: si el navegador bloquea la
-              // ventanita, se cae a redirección en vez de dejarlo varado.
-              const codigo = e?.code ?? '';
-              if (codigo === 'auth/popup-blocked'
-                  || codigo === 'auth/operation-not-supported-in-this-environment') {
-                await signInWithRedirect(auth(), prov);
-                return;
-              }
-              throw e;
-            }
+            // Sin esperas antes de la ventana: el iPhone la bloquea y, de
+            // redirección en redirección, se ciclaba (ver google-auth.ts).
+            await entrarConGoogle();
           } catch (e) {
-            setMsg(`No se pudo entrar con Google (${e?.code ?? e}).`);
+            setMsg(e?.code?.startsWith('antologia/') ? mensajeDeError(e) : `No se pudo entrar con Google (${e?.code ?? e}).`);
             setOcupado(false);
           }
         }}

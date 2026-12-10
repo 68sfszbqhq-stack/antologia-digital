@@ -263,6 +263,10 @@ export function mensajeDeError(e: any): string {
       return "Esa cuenta ya se usó de otra forma. Avísale a tu profesor.";
     case "auth/unauthorized-domain":
       return "Este sitio todavía no está autorizado para entrar con Google. Avísale a tu profesor.";
+    case "antologia/abrir-en-safari":
+      return "Estás dentro de WhatsApp (u otra app) y ahí Google no deja entrar. Toca ··· o el ícono de compartir y elige «Abrir en Safari»; entra desde ahí.";
+    case "antologia/ventana-bloqueada-ios":
+      return "Tu iPhone bloqueó la ventana de Google. Vuelve a tocar el botón. Si sigue, en Ajustes › Safari apaga «Bloquear ventanas» y prueba de nuevo.";
     case "auth/operation-not-allowed":
       return "La entrada con Google no está habilitada. Avísale a tu profesor.";
     default:

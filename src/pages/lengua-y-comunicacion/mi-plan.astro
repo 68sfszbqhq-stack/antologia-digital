@@ -38,7 +38,12 @@ import '../../styles/plan.css';
   // En celular la serie debe partirse DESPUÉS de cada "·", nunca antes: el
   // espacio previo al punto se vuelve no separable.
   const serie = (t: string) => esc(t).replace(/ · /g, "\u00a0· ");
-  const alumno = () => import("../../lib/alumno");
+  // Se carga de una vez al abrir la página: al tocar «Entrar con Google» el
+  // módulo ya tiene que estar listo, sin esperas. Si no, el iPhone bloquea la
+  // ventana de Google (ver src/lib/google-auth.ts).
+  let alumnoListo: any = null;
+  const alumno = () => (alumnoListo ? Promise.resolve(alumnoListo) : import("../../lib/alumno").then((m) => (alumnoListo = m)));
+  alumno();
   const barajar = <T,>(a: T[]): T[] => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
   let quitar: null | (() => void) = null;
@@ -158,8 +163,8 @@ import '../../styles/plan.css';
 
   function enganchar(el: HTMLElement) {
     el.querySelector("#plan-entrar")?.addEventListener("click", async () => {
-      try { const a = await alumno(); await a.entrarConGoogle(); }
-      catch (e) { console.error(e); const m = el.querySelector("#plan-err"); if (m) m.textContent = "No se pudo entrar con Google. Intenta de nuevo."; }
+      try { const a = alumnoListo ?? await alumno(); await a.entrarConGoogle(); }
+      catch (e: any) { console.error(e); const m = el.querySelector("#plan-err"); if (m) m.textContent = e?.code?.startsWith("antologia/") && alumnoListo ? alumnoListo.mensajeDeError(e) : "No se pudo entrar con Google. Intenta de nuevo."; }
     });
     el.querySelector("#plan-salir")?.addEventListener("click", async () => { const a = await alumno(); await a.salir(); });
     el.querySelector("#plan-ficha")?.addEventListener("click", async () => {

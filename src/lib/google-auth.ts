@@ -14,8 +14,6 @@ import {
   signInWithPopup,
   signInWithRedirect,
   getRedirectResult,
-  setPersistence,
-  browserLocalPersistence,
   type User,
 } from "firebase/auth";
 import { auth } from "./firebase";
@@ -42,26 +40,55 @@ function proveedorGoogle(): GoogleAuthProvider {
 }
 
 /**
- * Entra con Google. Dos caminos, y hacen falta los dos.
+ * ¿Es un iPhone o un iPad? (El iPad nuevo se presenta como Mac, pero con
+ * pantalla táctil.) En iOS TODOS los navegadores son Safari por dentro, Chrome
+ * incluido, así que todos tienen las dos trabas de abajo.
+ */
+export function esIOS(): boolean {
+  const ua = navigator.userAgent || "";
+  return /iPhone|iPad|iPod/i.test(ua)
+    || (/Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1);
+}
+
+/** Un error con código propio, para que mensajeDeError() lo explique. */
+function errorPropio(code: string): Error {
+  const e = new Error(code) as Error & { code: string };
+  e.code = code;
+  return e;
+}
+
+/**
+ * Entra con Google.
  *
- *   · VENTANA EMERGENTE. Es la buena donde funciona: no recarga la página y no
- *     depende de cookies de terceros, que Chrome nuevo ya bloquea.
- *   · REDIRECCIÓN. Manda al alumno a Google y lo trae de vuelta. Es la que
- *     salva a los teléfonos viejos y a quien abrió el enlace dentro de WhatsApp,
- *     donde la emergente ni siquiera abre.
+ *   · VENTANA EMERGENTE. Es la buena: no recarga la página y no depende de
+ *     cookies de terceros.
+ *   · REDIRECCIÓN. Manda al alumno a Google y lo trae de vuelta. Solo salva a
+ *     Android dentro de WhatsApp y a teléfonos viejos.
  *
- * Se intenta la emergente primero y, si el navegador la bloquea o no la
- * soporta, se cae a la redirección sin decirle nada al alumno: para él es el
- * mismo botón. Cuando `signInWithRedirect` toma el control, esta función ya no
- * regresa —la página se va—, y la sesión se recoge al volver con
- * `sesionPorRedireccion()`.
+ * EL CICLO DEL IPHONE (dic-2026). Dos trabas juntas:
+ *
+ *   1. Safari (y Chrome de iPhone, que es Safari por dentro) solo deja abrir la
+ *      ventana EN EL INSTANTE del toque. Cualquier `await` antes de
+ *      signInWithPopup —aquí había un setPersistence— hace que la bloquee.
+ *   2. Bloqueada la ventana, se caía a la redirección. Pero el sitio vive en
+ *      github.io y Google regresa por antologia-digital.firebaseapp.com: iOS
+ *      aísla los datos de cada dominio y la sesión se pierde de regreso. El
+ *      alumno volvía sin sesión, tocaba otra vez y vuelta a empezar.
+ *
+ * Por eso: (1) NADA de `await` antes de la ventana. La sesión se recuerda
+ * igual, porque getAuth() ya guarda en el navegador (IndexedDB) por omisión.
+ * (2) En iOS NUNCA se redirige: si la ventana no abre, se avisa con un mensaje
+ * claro. (3) Dentro de WhatsApp/Instagram en iOS no funciona ninguno de los
+ * dos caminos: se le pide abrir el enlace en Safari.
+ *
+ * Quien llama a esta función tampoco debe hacer `await` antes (por ejemplo un
+ * import() dinámico): tiene que tener el módulo ya cargado al tocar.
  */
 export async function entrarConGoogle(): Promise<User | null> {
-  // Persistencia local: el alumno entra una vez y el navegador lo recuerda,
-  // que es lo que permite seguir en los demás módulos sin volver a entrar.
-  await setPersistence(auth(), browserLocalPersistence);
+  const ios = esIOS();
 
   if (dentroDeUnaApp()) {
+    if (ios) throw errorPropio("antologia/abrir-en-safari");
     await signInWithRedirect(auth(), proveedorGoogle());
     return null; // la página se va; no hay nada que devolver
   }
@@ -77,6 +104,9 @@ export async function entrarConGoogle(): Promise<User | null> {
       codigo === "auth/web-storage-unsupported" ||
       codigo === "auth/internal-error";
     if (!laVentanaNoSirve) throw e; // p. ej. el alumno la cerró a propósito
+
+    // En iPhone la redirección cicla (ver arriba): mejor decirlo claro.
+    if (ios) throw errorPropio(codigo === "auth/popup-blocked" ? "antologia/ventana-bloqueada-ios" : "antologia/abrir-en-safari");
 
     await signInWithRedirect(auth(), proveedorGoogle());
     return null;

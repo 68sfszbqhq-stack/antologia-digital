@@ -382,7 +382,12 @@ const letras = ["A", "B", "C", "D", "E", "F"];
   // Firebase se carga solo si hace falta: la presentación a mano alzada no
   // debe esperar a nadie.
   const vivo = () => import("../../../lib/lyc-vivo");
-  const alumno = () => import("../../../lib/alumno");
+  // Se carga de una vez al abrir la página: al tocar «Entrar con Google» el
+  // módulo ya tiene que estar listo, sin esperas. Si no, el iPhone bloquea la
+  // ventana de Google (ver src/lib/google-auth.ts).
+  let alumnoListo: any = null;
+  const alumno = () => (alumnoListo ? Promise.resolve(alumnoListo) : import("../../../lib/alumno").then((m) => (alumnoListo = m)));
+  alumno();
 
   function deck() { return document.querySelector<HTMLElement>("[data-deck]"); }
   function slides(d: HTMLElement) { return [...d.querySelectorAll<HTMLElement>("[data-slide]")]; }
@@ -535,7 +540,7 @@ const letras = ["A", "B", "C", "D", "E", "F"];
   async function conectar() {
     const d = deck();
     if (!d || enVivo || !firebaseConfigurado()) return;
-    const { entrarConGoogle } = await alumno();
+    const { entrarConGoogle } = alumnoListo ?? await alumno();
     pintarEnVivo(d, "Conectando…");
     try { await entrarConGoogle(); }
     catch { pintarEnVivo(d); }
