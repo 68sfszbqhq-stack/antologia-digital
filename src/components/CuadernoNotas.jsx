@@ -223,6 +223,9 @@ function Cuaderno({ c, onError }) {
   const colGim = columnas.find((col) => col.fuente === 'gimnasio');
   // Y desde el reto «Programa a Chispa» de Cultura Digital (ver ChispaEnCuaderno).
   const colChispa = columnas.find((col) => col.fuente === 'chispa');
+  // Y desde el simulador de admisión BUAP (ver BuapEnCuaderno): una columna por área.
+  const colsBuap = columnas.filter((col) => col.fuente === 'buap');
+  const buap = useBuap(c, colsBuap.length > 0);
 
   const ponderado = columnas.some((col) => col.peso > 0);
   const sumaPesos = columnas.reduce((s, col) => s + (col.peso > 0 ? col.peso : 0), 0);
@@ -280,6 +283,14 @@ function Cuaderno({ c, onError }) {
             title="Columna /10 que se llena sola con los niveles que cada alumno superó en el reto Programa a Chispa (Módulo 2.4)"
           >
             + Columna de Programa a Chispa
+          </BotonChico>
+        )}
+        {!colsBuap.length && (
+          <BotonChico
+            onClick={() => guardar({ columnas: [...columnas, ...COLUMNAS_BUAP] })}
+            title="Una columna /10 por área (Matemáticas, Estadística, Física, Química, Historia) y el total del simulador de admisión BUAP. Se llenan solas con el mejor intento y no cuentan en la calificación."
+          >
+            + Columnas del simulador BUAP
           </BotonChico>
         )}
         <label className="ml-auto flex items-center gap-2 text-xs font-mono-tech text-slate-400 cursor-pointer select-none">
@@ -375,7 +386,8 @@ function Cuaderno({ c, onError }) {
                     </span>
                     <span className="block text-[10px] font-mono-tech text-slate-500 mt-0.5">
                       /{col.max}
-                      {ponderado && (
+                      {col.fueraDelTotal && <span className="text-slate-600"> · no cuenta</span>}
+                      {ponderado && !col.fueraDelTotal && (
                         <span className={col.peso > 0 ? ' text-cyan-300' : ' text-slate-600'}>
                           {' · '}{col.peso > 0 ? `${redondea(col.peso)} %` : 'sin peso'}
                         </span>
@@ -410,7 +422,13 @@ function Cuaderno({ c, onError }) {
                     )}
                   </td>
                   {columnas.map((col, colIdx) => (
-                    <td key={col.id} className="p-1 text-center">
+                    <td key={col.id} className="p-1 text-center relative">
+                      {col.fuente === 'buap' && buap.deAlumno[a.id] && (
+                        <span
+                          title={`Sale del intento ${buap.deAlumno[a.id].mejorN} de ${buap.deAlumno[a.id].intentos.length}`}
+                          className={`absolute top-1.5 right-1.5 w-2 h-2 rounded-full ${COLOR_INTENTO[(buap.deAlumno[a.id].mejorN - 1) % COLOR_INTENTO.length]}`}
+                        />
+                      )}
                       <Celda
                         valor={notas[a.id]?.[col.id]}
                         max={col.max}
@@ -447,6 +465,7 @@ function Cuaderno({ c, onError }) {
 
       {colGim && <GimnasioEnCuaderno c={c} col={colGim} guardar={guardar} />}
       {colChispa && <ChispaEnCuaderno c={c} col={colChispa} guardar={guardar} />}
+      {colsBuap.length > 0 && <BuapEnCuaderno c={c} cols={colsBuap} buap={buap} guardar={guardar} />}
 
       <p className="text-[11px] text-slate-600 leading-relaxed mt-4">
         Cada calificación se guarda sola al salir de la casilla. <b>Enter</b> baja al siguiente alumno;
@@ -816,6 +835,185 @@ function ChispaEnCuaderno({ c, col, guardar }) {
   );
 }
 
+/* ── simulador de admisión BUAP ─────────────────────────────────
+ *
+ * /admisionbuap guarda un documento por intento ({ uid, nombre, grupo,
+ * aciertos (de 50), areas: [5 números de 10], enviado }). Cada cuenta se
+ * empareja con un alumno de la lista (igual que Programa a Chispa: lo seguro
+ * solo, lo dudoso lo eliges una vez) y sus columnas se llenan con el MEJOR
+ * intento. Las columnas no cuentan en la calificación (fueraDelTotal).
+ */
+const AREAS_BUAP = ['Matemáticas', 'Estadística', 'Física', 'Química', 'Historia'];
+const COLUMNAS_BUAP = [
+  ...AREAS_BUAP.map((a, k) => ({ id: `cbuap${k}`, nombre: `BUAP ${a}`, max: 10, fuente: 'buap', area: k, fueraDelTotal: true })),
+  { id: 'cbuapT', nombre: 'BUAP total', max: 10, fuente: 'buap', area: 'total', fueraDelTotal: true },
+];
+// Un color por número de intento: 1.º azul, 2.º morado, 3.º ámbar…
+const COLOR_INTENTO = ['bg-sky-400', 'bg-violet-400', 'bg-amber-400', 'bg-emerald-400', 'bg-rose-400', 'bg-cyan-300', 'bg-fuchsia-400', 'bg-lime-400'];
+const BORDE_INTENTO = ['border-sky-400/60', 'border-violet-400/60', 'border-amber-400/60', 'border-emerald-400/60', 'border-rose-400/60', 'border-cyan-300/60', 'border-fuchsia-400/60', 'border-lime-400/60'];
+const TEXTO_INTENTO = ['text-sky-300', 'text-violet-300', 'text-amber-300', 'text-emerald-300', 'text-rose-300', 'text-cyan-200', 'text-fuchsia-300', 'text-lime-300'];
+const notaBuap = (intento, area) => (area === 'total' ? Math.round((intento.aciertos / 5) * 10) / 10 : intento.areas?.[area] ?? 0);
+
+function useBuap(c, activo) {
+  const [docs, setDocs] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (!activo) return undefined;
+    return onSnapshot(
+      collection(db(), 'admisionbuap'),
+      (s) => setDocs(s.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      (e) => setError(`No se pudo leer el simulador BUAP (${e?.code ?? e}).`),
+    );
+  }, [activo]);
+
+  return useMemo(() => {
+    const alumnos = c.alumnos ?? [];
+    const vinculos = { ...(c.vinculosBuap ?? {}) };
+    const nuevos = {};
+    const gc = grupoCorto(c.grupo);
+    const delGrupo = (docs ?? []).filter((d) => { const g = grupoCorto(d.grupo); return !gc || !g || g === gc; });
+    // Empareja lo seguro: todas las palabras del nombre de la cuenta están en uno solo de la lista.
+    for (const uid of new Set(delGrupo.map((d) => d.uid))) {
+      if (uid in vinculos) continue; // '-' = «no es» de nadie de la lista: no volver a emparejar solo
+      const d = delGrupo.find((x) => x.uid === uid);
+      const t = palabras(d.nombre);
+      if (t.length < 2) continue;
+      const cand = alumnos.filter((a) => t.every((p) => palabras(a.nombre).includes(p)));
+      if (cand.length === 1) { vinculos[uid] = cand[0].id; nuevos[uid] = cand[0].id; }
+    }
+    const fechaDe = (d) => d.enviado?.toMillis?.() ?? 0;
+    const deAlumno = {};
+    for (const a of alumnos) {
+      const intentos = delGrupo.filter((d) => vinculos[d.uid] === a.id).sort((x, y) => fechaDe(x) - fechaDe(y));
+      if (!intentos.length) continue;
+      let mejorN = 1;
+      intentos.forEach((d, i) => { if (d.aciertos > intentos[mejorN - 1].aciertos) mejorN = i + 1; });
+      deAlumno[a.id] = { intentos, mejorN, mejor: intentos[mejorN - 1] };
+    }
+    const sueltos = [...new Set(delGrupo.map((d) => d.uid))].filter((uid) => !vinculos[uid] || vinculos[uid] === '-')
+      .map((uid) => { const xs = delGrupo.filter((d) => d.uid === uid); return { uid, nombre: xs[0].nombre, grupo: xs[0].grupo, n: xs.length }; });
+    return { docs, error, deAlumno, nuevos, sueltos, vinculos };
+  }, [docs, error, c.alumnos, c.vinculosBuap, c.grupo]);
+}
+
+function BuapEnCuaderno({ c, cols, buap, guardar }) {
+  const alumnos = c.alumnos ?? [];
+  // Guarda los emparejamientos nuevos y las notas que cambiaron, en una sola escritura.
+  useEffect(() => {
+    if (!buap.docs) return;
+    const cambios = {};
+    for (const [uid, aId] of Object.entries(buap.nuevos)) cambios[`vinculosBuap.${uid}`] = aId;
+    for (const [aId, { mejor }] of Object.entries(buap.deAlumno)) {
+      for (const col of cols) {
+        const nota = notaBuap(mejor, col.area);
+        if (c.notas?.[aId]?.[col.id] !== nota) cambios[`notas.${aId}.${col.id}`] = nota;
+      }
+    }
+    // Si a alguien se le quitó la cuenta («no es»), se vacían sus casillas BUAP.
+    for (const a of alumnos) {
+      if (buap.deAlumno[a.id]) continue;
+      for (const col of cols) if (c.notas?.[a.id]?.[col.id] !== undefined) cambios[`notas.${a.id}.${col.id}`] = deleteField();
+    }
+    if (Object.keys(cambios).length) guardar(cambios);
+  }, [buap, c.notas]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (buap.error) return <Aviso>{buap.error}</Aviso>;
+  if (!buap.docs) return null;
+
+  const fecha = (t) => t?.toDate?.().toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) ?? '';
+  const filas = alumnos.map((a) => ({ a, info: buap.deAlumno[a.id] }))
+    .sort((x, y) => (y.info?.mejor.aciertos ?? -1) - (x.info?.mejor.aciertos ?? -1));
+  const hicieron = filas.filter((f) => f.info).length;
+  const maxIntentos = Math.max(1, ...filas.map((f) => f.info?.intentos.length ?? 0));
+
+  return (
+    <div className={`${caja} p-5 mt-5`}>
+      <h3 className="text-base font-bold text-white mb-1">Simulador de admisión BUAP · intentos</h3>
+      <p className="text-xs text-slate-400 mb-3">
+        Las columnas «BUAP» se llenan solas con el <b>mejor intento</b> (aciertos de cada área, de 10; total = aciertos ÷ 5) y no cuentan en la calificación.
+        El puntito de cada casilla tiene el color del intento del que sale. <span className="text-slate-300">Lo han hecho: <b>{hicieron}</b> de {alumnos.length}.</span>
+      </p>
+      <div className="flex flex-wrap gap-3 mb-4 text-[11px] font-mono-tech text-slate-400">
+        {Array.from({ length: Math.min(maxIntentos, COLOR_INTENTO.length) }, (_, i) => (
+          <span key={i} className="flex items-center gap-1.5"><span className={`w-2.5 h-2.5 rounded-full ${COLOR_INTENTO[i]}`} />Intento {i + 1}</span>
+        ))}
+      </div>
+
+      {buap.sueltos.length > 0 && (
+        <div className="mb-5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4">
+          <p className="text-sm text-amber-200 mb-3">
+            {buap.sueltos.length === 1 ? 'Una cuenta hizo' : `${buap.sueltos.length} cuentas hicieron`} el simulador y no sé de quién son en tu lista. Elige una vez y queda guardado:
+          </p>
+          <div className="flex flex-col gap-2">
+            {buap.sueltos.map((d) => (
+              <label key={d.uid} className="flex flex-wrap items-center gap-3 text-sm text-slate-200">
+                <span className="min-w-[14rem]">{d.nombre} <span className="text-slate-500 text-xs">({d.grupo} · {d.n} {d.n === 1 ? 'intento' : 'intentos'})</span></span>
+                <select
+                  defaultValue=""
+                  onChange={(e) => e.target.value && guardar({ [`vinculosBuap.${d.uid}`]: e.target.value })}
+                  className="bg-white/5 border border-white/10 rounded-lg px-2 py-1.5 text-sm text-white"
+                >
+                  <option value="">¿Quién es?</option>
+                  {alumnos.map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
+                </select>
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-xs font-mono-tech text-slate-500">
+              <th className="py-2 pr-3 font-normal">Alumno</th>
+              <th className="py-2 px-2 font-normal">Intento</th>
+              {AREAS_BUAP.map((a) => <th key={a} className="py-2 px-2 font-normal text-center">{a.slice(0, 5)}.</th>)}
+              <th className="py-2 px-2 font-normal text-center">Aciertos</th>
+              <th className="py-2 px-2 font-normal">Cuándo</th>
+              <th className="py-2 pl-2 font-normal" />
+            </tr>
+          </thead>
+          <tbody>
+            {filas.map(({ a, info }) => (!info ? (
+              <tr key={a.id} className="border-t border-white/5">
+                <td className="py-2 pr-3 text-white">{a.nombre}</td>
+                <td colSpan={AREAS_BUAP.length + 4} className="py-2 px-2 text-xs text-slate-600">No lo ha hecho</td>
+              </tr>
+            ) : info.intentos.map((d, i) => (
+              <tr key={d.id} className={i === 0 ? 'border-t border-white/10' : ''}>
+                <td className="py-1.5 pr-3 text-white">{i === 0 ? a.nombre : ''}</td>
+                <td className="py-1.5 px-2">
+                  <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-mono-tech ${BORDE_INTENTO[i % BORDE_INTENTO.length]} ${TEXTO_INTENTO[i % TEXTO_INTENTO.length]}`}>
+                    <span className={`w-2 h-2 rounded-full ${COLOR_INTENTO[i % COLOR_INTENTO.length]}`} />
+                    {i + 1}.º{i + 1 === info.mejorN && ' · mejor'}
+                  </span>
+                </td>
+                {AREAS_BUAP.map((_, k) => (
+                  <td key={k} className={`py-1.5 px-2 text-center font-mono-tech ${colorTexto((d.areas?.[k] ?? 0) / 10)}`}>{d.areas?.[k] ?? '—'}</td>
+                ))}
+                <td className={`py-1.5 px-2 text-center font-mono-tech font-bold ${TEXTO_INTENTO[i % TEXTO_INTENTO.length]}`}>{d.aciertos}/50</td>
+                <td className="py-1.5 px-2 text-xs text-slate-500 whitespace-nowrap">{fecha(d.enviado)}</td>
+                <td className="py-1.5 pl-2 text-right">
+                  {i === 0 && (
+                    <button
+                      onClick={() => guardar(Object.fromEntries(Object.entries(buap.vinculos).filter(([, aId]) => aId === a.id).map(([uid]) => [`vinculosBuap.${uid}`, '-'])))}
+                      title="Desemparejar esta cuenta del alumno"
+                      className="text-xs text-slate-600 hover:text-rose-400"
+                    >
+                      no es
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 /**
  * La calificación de un alumno, en escala de 10.
  *
@@ -825,9 +1023,10 @@ function ChispaEnCuaderno({ c, col, guardar }) {
  * reparte entre los que sí tienen nota, igual que hace iDoceo.
  */
 function totalDe(notasAlumno = {}, columnas, cuentanCero) {
-  const ponderado = columnas.some((col) => col.peso > 0);
+  const ponderado = columnas.some((col) => col.peso > 0 && !col.fueraDelTotal);
   let puntos = 0, max = 0, acumulado = 0, pesos = 0;
   for (const col of columnas) {
+    if (col.fueraDelTotal) continue; // informativas (p. ej. simulador BUAP)
     const v = notasAlumno[col.id];
     const hay = typeof v === 'number';
     if (!hay && !cuentanCero) continue;
