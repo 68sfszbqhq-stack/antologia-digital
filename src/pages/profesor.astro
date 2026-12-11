@@ -992,12 +992,34 @@ const linksAlumnos = [
   let buap: IntentoBuap[] | null = null;
   const AREAS_BUAP = ["Matemáticas", "Estadística", "Física", "Química", "Historia"];
 
+  // Un color por número de intento: 1.º azul, 2.º morado, 3.º ámbar… (igual que el cuaderno).
+  const COLOR_INTENTO = ["#38bdf8", "#a78bfa", "#fbbf24", "#34d399", "#fb7185", "#67e8f9", "#e879f9", "#a3e635"];
+  const colorIntento = (i: number) => COLOR_INTENTO[i % COLOR_INTENTO.length];
+  const fechaMs = (r: IntentoBuap) => r.enviado?.toDate().getTime() ?? 0;
+
+  async function leerBuap() {
+    const snap = await getDocs(collection(db(), "admisionbuap"));
+    buap = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<IntentoBuap, "id">) }));
+  }
+
+  /** Intentos de una cuenta, del primero al último. */
+  const intentosDe = (uid?: string) => uid && buap ? buap.filter((x) => x.uid === uid).sort((a, b) => fechaMs(a) - fechaMs(b)) : [];
+
+  /** Para la tabla del psicométrico: mejor intento y un punto por intento. */
+  function celdaBuap(uid?: string): string {
+    const xs = intentosDe(uid);
+    if (!xs.length) return '<span class="text-slate-600">—</span>';
+    const mejor = xs.reduce((m, x) => (x.aciertos > m.aciertos ? x : m));
+    const puntos = xs.map((x, i) => `<span title="Intento ${i + 1}: ${x.aciertos}/50" style="display:inline-block;width:8px;height:8px;border-radius:9999px;background:${colorIntento(i)};margin-right:3px"></span>`).join("");
+    return `<span class="font-mono-tech font-bold">${mejor.aciertos}/50</span> <span class="ml-1">${puntos}</span>`;
+  }
+
   async function cargarBuap() {
     const resumen = document.getElementById("pr-buap-resumen");
     if (resumen) resumen.textContent = "Cargando…";
     try {
-      const snap = await getDocs(collection(db(), "admisionbuap"));
-      buap = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<IntentoBuap, "id">) }));
+      await leerBuap();
+      if (!buap) return;
       const sel = document.getElementById("pr-buap-grupo") as HTMLSelectElement;
       const actual = sel.value;
       const grupos = [...new Set(buap.map((r) => r.grupo))].sort((a, b) => a.localeCompare(b, "es"));
@@ -1033,19 +1055,22 @@ const linksAlumnos = [
     tbody.innerHTML = `<tr class="border-b border-white/10 text-xs font-mono-tech text-slate-400 uppercase tracking-wider">
         <th class="text-left py-3 pr-4 font-medium">Alumno</th>
         <th class="text-left py-3 pr-4 font-medium">Grupo</th>
+        <th class="text-left py-3 px-2 font-medium">Intento</th>
         <th class="text-center py-3 px-2 font-medium">Aciertos</th>
         ${AREAS_BUAP.map((a) => `<th class="text-center py-3 px-2 font-medium">${a.slice(0, 5)}.</th>`).join("")}
-        <th class="text-center py-3 px-2 font-medium">Intentos</th>
         <th class="text-left py-3 px-2 font-medium">Cuándo</th>
-      </tr>` + lista.map(({ mejor: r, n }) => `
-      <tr class="border-b border-white/5 hover:bg-white/[0.02]">
-        <td class="py-3 pr-4 text-slate-200">${escapar(r.nombre)}</td>
-        <td class="py-3 pr-4 text-slate-500 font-mono-tech text-xs">${escapar(r.grupo)}</td>
-        <td class="py-3 px-2 text-center font-mono-tech font-bold ${color(r.aciertos * 2)}">${r.aciertos}/50</td>
-        ${r.areas.map((v) => `<td class="py-3 px-2 text-center font-mono-tech ${color(v * 10)}">${v}</td>`).join("")}
-        <td class="py-3 px-2 text-center font-mono-tech">${n}</td>
-        <td class="py-3 px-2 text-xs text-slate-500 whitespace-nowrap">${r.enviado ? r.enviado.toDate().toLocaleString("es-MX", { dateStyle: "short", timeStyle: "short" }) : ""}</td>
+      </tr>` + lista.map(({ mejor }) => {
+        const xs = intentosDe(mejor.uid).filter((x) => !grupo || x.grupo === grupo);
+        return xs.map((r, i) => `
+      <tr class="${i === 0 ? "border-t border-white/10" : ""} hover:bg-white/[0.02]">
+        <td class="py-2 pr-4 text-slate-200">${i === 0 ? escapar(r.nombre) : ""}</td>
+        <td class="py-2 pr-4 text-slate-500 font-mono-tech text-xs">${i === 0 ? escapar(r.grupo) : ""}</td>
+        <td class="py-2 px-2 whitespace-nowrap"><span class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-mono-tech" style="border:1px solid ${colorIntento(i)};color:${colorIntento(i)}"><span style="width:8px;height:8px;border-radius:9999px;background:${colorIntento(i)}"></span>${i + 1}.º${r === mejor ? " · mejor" : ""}</span></td>
+        <td class="py-2 px-2 text-center font-mono-tech font-bold" style="color:${colorIntento(i)}">${r.aciertos}/50</td>
+        ${r.areas.map((v) => `<td class="py-2 px-2 text-center font-mono-tech ${color(v * 10)}">${v}</td>`).join("")}
+        <td class="py-2 px-2 text-xs text-slate-500 whitespace-nowrap">${r.enviado ? r.enviado.toDate().toLocaleString("es-MX", { dateStyle: "short", timeStyle: "short" }) : ""}</td>
       </tr>`).join("");
+      }).join("");
   }
 
   // ─── Simulador psicométrico ───────────────────────────────────────────────
@@ -1056,7 +1081,7 @@ const linksAlumnos = [
   // solo abre WhatsApp con el texto listo.
 
   interface RegistroPsico {
-    id: string; nombre: string; grupo: string; celular: string;
+    id: string; uid?: string; nombre: string; grupo: string; celular: string;
     total: number; raz: number; sit: number; intP: number;
     mentira: number; discOk: number; perfil: string;
     resp?: { discMas: number[]; discMenos: number[]; raz: number[]; int: number[]; sit: number[] };
@@ -1077,6 +1102,8 @@ const linksAlumnos = [
     try {
       const snap = await getDocs(collection(db(), "psicometrico"));
       psico = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<RegistroPsico, "id">) }));
+      // Para ver junto a cada alumno su simulador de admisión BUAP.
+      if (!buap) { try { await leerBuap(); } catch (e) { console.error(e); } }
       const sel = document.getElementById("pr-psico-grupo") as HTMLSelectElement;
       const actual = sel.value;
       const grupos = [...new Set(psico.map((r) => r.grupo))].sort((a, b) => a.localeCompare(b, "es"));
@@ -1128,6 +1155,7 @@ const linksAlumnos = [
         <th class="text-center py-3 px-2 font-medium">Situac.</th>
         <th class="text-center py-3 px-2 font-medium">Integr.</th>
         <th class="text-left py-3 px-2 font-medium">Perfil</th>
+        <th class="text-left py-3 px-2 font-medium" title="Mejor intento del simulador de admisión BUAP; un punto de color por intento">BUAP</th>
         <th class="text-left py-3 px-2 font-medium">Cuándo</th>
         <th></th>
       </tr>` + lista.map((r) => {
@@ -1142,6 +1170,7 @@ const linksAlumnos = [
         <td class="py-3 px-2 text-center font-mono-tech">${r.sit}/8</td>
         <td class="py-3 px-2 text-center font-mono-tech">${r.intP}%</td>
         <td class="py-3 px-2 text-xs">${perfilPsico(r) || '<span class="text-slate-500 italic">sin contestar</span>'}</td>
+        <td class="py-3 px-2 text-xs whitespace-nowrap">${celdaBuap(r.uid)}</td>
         <td class="py-3 px-2 text-xs text-slate-500 whitespace-nowrap">${r.enviado ? r.enviado.toDate().toLocaleString("es-MX", { dateStyle: "short", timeStyle: "short" }) : ""}</td>
         <td class="py-3 pl-2 text-right whitespace-nowrap">
           <a href="${wa}" target="_blank" rel="noopener" class="text-xs font-mono-tech text-emerald-400 hover:underline mr-3" title="${r.celular ? "Abre el chat de " + escapar(r.nombre) : "Sin número: eliges el chat en WhatsApp"}">WhatsApp${r.celular ? "" : " ↗"}</a>
@@ -1149,7 +1178,7 @@ const linksAlumnos = [
           <button data-psico-quitar="${r.id}" class="text-xs font-mono-tech text-slate-600 hover:text-rose-400" title="Borrar este resultado">Borrar</button>
         </td>
       </tr>
-      <tr id="psico-det-${r.id}" class="hidden"><td colspan="9" class="pb-6 pt-1">${detallePsico(r)}</td></tr>`;
+      <tr id="psico-det-${r.id}" class="hidden"><td colspan="10" class="pb-6 pt-1">${detallePsico(r)}</td></tr>`;
       }).join("");
     tbody.querySelectorAll<HTMLElement>("[data-psico-detalle]").forEach((el) =>
       el.addEventListener("click", () => document.getElementById(`psico-det-${el.dataset.psicoDetalle}`)?.classList.toggle("hidden")));
