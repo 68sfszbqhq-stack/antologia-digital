@@ -331,6 +331,19 @@ service cloud.firestore {
       allow update, delete: if esProfesor();
     }
 
+    // Examen a medias: un documento por alumno con sus respuestas y el
+    // tiempo que le queda, para que pueda seguir después. Solo el dueño.
+    match /buapavance/{uid} {
+      allow get: if esProfesor() || (request.auth != null && request.auth.uid == uid);
+      allow create, update: if alumnoActivo() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['uid', 'resp', 'left', 'actualizado'])
+        && request.resource.data.uid == uid
+        && request.resource.data.resp is list && request.resource.data.resp.size() == 50
+        && request.resource.data.left is int && request.resource.data.left >= 0 && request.resource.data.left <= 3600
+        && request.resource.data.actualizado == request.time;
+      allow delete: if esProfesor() || (request.auth != null && request.auth.uid == uid);
+    }
+
     // ─── Plan de práctica por carrera (Lengua y Comunicación) ────────────
     //
     // Un documento por alumno (/entrenamiento/<uid>) con la carrera que eligió

@@ -71,7 +71,7 @@ const BUAP = { AREAS, REACTIVOS, MINUTOS };
 <script>
   // Puente entre el simulador (is:inline) y Firebase. Misma puerta que el
   // psicométrico: Google + ficha de /alumnos (o la del diagnóstico).
-  import { addDoc, collection, serverTimestamp } from "firebase/firestore";
+  import { addDoc, collection, deleteDoc, doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
   import { db, firebaseConfigurado } from "../../lib/firebase";
 
   const w = window as any;
@@ -105,6 +105,20 @@ const BUAP = { AREAS, REACTIVOS, MINUTOS };
     });
   };
 
+  // Avance a medias: un documento por alumno (/buapavance/<uid>) con sus
+  // respuestas y el tiempo que le queda. Así puede cerrar y seguir después,
+  // incluso desde otro equipo. Se borra al entregar.
+  w.guardarAvanceBuap = async (resp: number[], left: number) => {
+    const u = w.buapUsuario;
+    if (!firebaseConfigurado() || !u?.ficha) return;
+    await setDoc(doc(db(), "buapavance", u.uid), { uid: u.uid, resp, left, actualizado: serverTimestamp() });
+  };
+  w.borrarAvanceBuap = async () => {
+    const u = w.buapUsuario;
+    if (!firebaseConfigurado() || !u?.ficha) return;
+    await deleteDoc(doc(db(), "buapavance", u.uid));
+  };
+
   document.addEventListener("astro:page-load", async () => {
     if (!document.getElementById("buap-app")) return;
     if (!firebaseConfigurado()) { avisar({ sinFirebase: true }); return; }
@@ -120,8 +134,13 @@ const BUAP = { AREAS, REACTIVOS, MINUTOS };
           const prev = await a.datosDelDiagnostico(u);
           if (prev && prev.nombre && prev.grupo) f = await a.crearMiFicha(u, prev.nombre, prev.grupo);
         }
+        let avance = null;
+        if (f) {
+          try { const s = await getDoc(doc(db(), "buapavance", u.uid)); if (s.exists()) avance = s.data(); }
+          catch (e) { console.error(e); }
+        }
         avisar(f
-          ? { user: u, uid: u.uid, correo: u.email ?? "", nombre: f.nombre, grupo: f.grupo, ficha: true, activo: f.activo }
+          ? { user: u, uid: u.uid, correo: u.email ?? "", nombre: f.nombre, grupo: f.grupo, ficha: true, activo: f.activo, avance }
           : { user: u, uid: u.uid, correo: u.email ?? "", ficha: false });
       } catch (e) {
         console.error(e);
@@ -147,6 +166,45 @@ const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const fmt=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
 const contestadas=()=>Object.keys(S.resp).length;
 
+// ─── Guardar el avance ───
+// Copia inmediata en este navegador (por si se va el internet) y en la cuenta
+// del alumno cada pocos segundos (para seguir desde otro equipo).
+const CLAVE=()=>{const u=window.buapUsuario;return u&&u.uid?'buap-avance-'+u.uid:null;};
+const respArr=()=>REACTIVOS.map((x,qi)=>S.resp[qi]!=null?S.resp[qi]:-1);
+let tGuardar=null,ultimoRemoto=0;
+function guardarLocal(){
+  const k=CLAVE(); if(k){try{localStorage.setItem(k,JSON.stringify({resp:respArr(),left:S.left,t:Date.now()}));}catch(e){}}
+}
+function guardarAvance(ya){
+  if(S.stage!=='examen')return;
+  guardarLocal();
+  clearTimeout(tGuardar);
+  const hacer=()=>{ultimoRemoto=Date.now();if(typeof window.guardarAvanceBuap==='function')window.guardarAvanceBuap(respArr(),S.left).catch(e=>console.error(e));};
+  if(ya)hacer(); else tGuardar=setTimeout(hacer,2500);
+}
+function borrarAvance(){
+  clearTimeout(tGuardar);
+  const k=CLAVE(); if(k){try{localStorage.removeItem(k);}catch(e){}}
+  if(typeof window.borrarAvanceBuap==='function')window.borrarAvanceBuap().catch(e=>console.error(e));
+}
+// El avance más reciente entre el de este navegador y el de la cuenta.
+function avanceGuardado(){
+  const u=window.buapUsuario; if(!u||!u.ficha)return null;
+  let loc=null; const k=CLAVE();
+  if(k){try{loc=JSON.parse(localStorage.getItem(k)||'null');}catch(e){}}
+  const rem=u.avance&&Array.isArray(u.avance.resp)?{resp:u.avance.resp,left:u.avance.left,t:u.avance.actualizado&&u.avance.actualizado.toMillis?u.avance.actualizado.toMillis():0}:null;
+  const a=!loc?rem:!rem?loc:(loc.t>=rem.t?loc:rem);
+  if(!a||!Array.isArray(a.resp)||a.resp.length!==N||!(a.left>0))return null;
+  return a;
+}
+function continuar(a){
+  S.resp={}; a.resp.forEach((v,qi)=>{if(v>=0&&v<=3)S.resp[qi]=v;});
+  S.left=Math.min(MINUTOS*60,Math.max(1,Math.round(a.left)));
+  S.stage='examen'; render();
+}
+window.addEventListener('pagehide',()=>guardarAvance(true));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')guardarAvance(true);});
+
 function listo(){const u=window.buapUsuario;return !!(u&&u.user&&(u.ficha?u.activo!==false:true));}
 function puerta(){
   const u=window.buapUsuario;
@@ -166,9 +224,13 @@ function inicio(){
     <h2>Antes de empezar</h2>
     <div class="secs">${AREAS.map(a=>`<div class="sec"><b>${a}</b><span class="muted" style="font-size:.85rem">${REACTIVOS.filter(r=>r.area===a).length} preguntas</span></div>`).join('')}</div>
     <p>Tienes <strong>${MINUTOS} minutos</strong> para las ${N} preguntas. Si una se te atora, sáltala y regresa al final. Cuando se acaba el tiempo, el examen se entrega solo.</p>
+    <p>Tus respuestas se guardan solas. Si tienes que salir, cierra la página: cuando vuelvas a entrar con tu cuenta, sigues donde te quedaste y el reloj no corre mientras no estás.</p>
     ${puerta()}
     <p class="err" id="errdatos" role="alert"></p>
-    <div class="row"><button class="btn" id="go" ${listo()?'':'disabled'}>Empezar</button></div>
+    ${(()=>{const a=listo()&&avanceGuardado();if(!a)return `<div class="row"><button class="btn" id="go" ${listo()?'':'disabled'}>Empezar</button></div>`;
+      const n=a.resp.filter(v=>v>=0).length;
+      return `<div class="login" style="border-color:var(--omr)"><p><strong>Tienes un examen a medias:</strong> llevas ${n} de ${N} preguntas contestadas y te quedan ${fmt(Math.round(a.left))} minutos.</p>
+      <div class="row"><button class="btn" id="seguirAv">Continuar donde me quedé</button><button class="ghost" id="nuevo">Empezar de nuevo</button></div></div>`;})()}
     <p class="note">Es una práctica con preguntas de ejemplo. No es el examen oficial de la BUAP ni garantiza un resultado.</p>
   </div>`;
 }
@@ -217,6 +279,7 @@ async function enviar(){
       resp:REACTIVOS.map((x,qi)=>S.resp[qi]!=null?S.resp[qi]:-1),
       segundos:Math.max(0,Math.round(MINUTOS*60-S.left))});
     S.envio='ok';
+    borrarAvance();
   }catch(err){console.error(err);S.envio='error';}
   pintarEnvio();
 }
@@ -253,6 +316,8 @@ function render(){
 function startClock(){
   tick=setInterval(()=>{
     S.left=Math.max(0,S.left-1);
+    // Cada 15 s en este navegador; en la cuenta, como mucho una vez por minuto.
+    if(S.left%15===0){guardarLocal();if(Date.now()-ultimoRemoto>60000)guardarAvance(true);}
     const c=document.getElementById('clk');
     if(c){c.textContent='⏱ '+fmt(S.left);c.classList.toggle('low',S.left<=300);}
     if(S.left===0){S.stage='res';render();}
@@ -262,6 +327,7 @@ function startClock(){
 app.addEventListener('change',e=>{
   const t=e.target; if(t.dataset.q==null)return;
   S.resp[+t.dataset.q]=+t.value;
+  guardarAvance(false);
   const c=document.getElementById('cnt'); if(c)c.textContent=`${contestadas()} de ${N} contestadas`;
   marcarFaltantes();
 });
@@ -292,6 +358,8 @@ app.addEventListener('click',e=>{
   else if(id==='asi'){S.stage='res';render();}
   else if(id==='completar'){const f=document.querySelector('#buap .item.falta');if(f)f.scrollIntoView({block:'center'});}
   else if(id==='otra'){S=fresh();render();}
+  else if(id==='seguirAv'){const a=avanceGuardado();if(a)continuar(a);}
+  else if(id==='nuevo'){borrarAvance();if(window.buapUsuario)window.buapUsuario.avance=null;S=fresh();S.stage='examen';render();}
 });
 
 document.addEventListener('astro:before-swap',()=>clearInterval(tick),{once:true});
