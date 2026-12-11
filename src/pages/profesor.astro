@@ -273,6 +273,27 @@ const linksAlumnos = [
         </p>
       </section>
 
+      <!-- Simulador de admisión BUAP (Lengua y Comunicación) -->
+      <section class="glass-card rounded-2xl p-6 border border-white/10 mt-8">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-5">
+          <div>
+            <h2 class="text-lg font-bold text-white mb-1">Lengua y Comunicación · simulador de admisión BUAP</h2>
+            <p id="pr-buap-resumen" class="text-xs text-slate-400 font-mono-tech">Mejor intento de cada alumno, sobre 50 (10 por área).</p>
+          </div>
+          <div class="flex gap-2">
+            <select id="pr-buap-grupo" class="bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white font-mono-tech focus:outline-none focus:border-cyan-400/50">
+              <option value="">Todos los grupos</option>
+            </select>
+            <button id="pr-buap-cargar" class="btn-primary px-5 py-2.5 text-xs font-mono-tech">Ver resultados</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <tbody id="pr-buap-tbody" class="text-slate-300"></tbody>
+          </table>
+        </div>
+      </section>
+
       <!-- Seguimiento del plan por carrera (Lengua y Comunicación) -->
       <section id="pr-seg" class="glass-card rounded-2xl p-6 border border-white/10 mt-8">
         <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-4">
@@ -557,6 +578,12 @@ const linksAlumnos = [
     una("pr-lyc-exportar", exportarLyc);
     una("pr-taller-cargar", cargarTaller);
     una("pr-psico-cargar", cargarPsico);
+    una("pr-buap-cargar", cargarBuap);
+    const buapSel = document.getElementById("pr-buap-grupo");
+    if (buapSel && !buapSel.dataset.listo) {
+      buapSel.dataset.listo = "1";
+      buapSel.addEventListener("change", () => { if (buap) pintarBuap(); });
+    }
     una("pr-seg-cargar", cargarSeg);
     const seg = document.getElementById("pr-seg");
     if (seg && !seg.dataset.listo) {
@@ -950,6 +977,75 @@ const linksAlumnos = [
     } catch {
       alert("No se pudo borrar. Revisa tu conexión e intenta de nuevo.");
     }
+  }
+
+  // ─── Simulador de admisión BUAP ───────────────────────────────────────────
+  //
+  // /admisionbuap: un documento por intento (lengua-y-comunicacion/simulador-buap).
+  // Se muestra el mejor intento de cada alumno y cuántas veces lo ha hecho.
+
+  interface IntentoBuap {
+    id: string; uid: string; nombre: string; grupo: string;
+    aciertos: number; areas: number[]; segundos: number;
+    enviado?: { toDate(): Date };
+  }
+  let buap: IntentoBuap[] | null = null;
+  const AREAS_BUAP = ["Matemáticas", "Estadística", "Física", "Química", "Historia"];
+
+  async function cargarBuap() {
+    const resumen = document.getElementById("pr-buap-resumen");
+    if (resumen) resumen.textContent = "Cargando…";
+    try {
+      const snap = await getDocs(collection(db(), "admisionbuap"));
+      buap = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<IntentoBuap, "id">) }));
+      const sel = document.getElementById("pr-buap-grupo") as HTMLSelectElement;
+      const actual = sel.value;
+      const grupos = [...new Set(buap.map((r) => r.grupo))].sort((a, b) => a.localeCompare(b, "es"));
+      sel.innerHTML = '<option value="">Todos los grupos</option>' +
+        grupos.map((g) => `<option value="${escapar(g)}">${escapar(g)}</option>`).join("");
+      sel.value = grupos.includes(actual) ? actual : "";
+      pintarBuap();
+    } catch (e: any) {
+      if (resumen) resumen.textContent = "No pude leer los resultados: " + (e?.message ?? "error desconocido");
+    }
+  }
+
+  function pintarBuap() {
+    const tbody = document.getElementById("pr-buap-tbody");
+    const resumen = document.getElementById("pr-buap-resumen");
+    if (!tbody || !buap) return;
+    const grupo = (document.getElementById("pr-buap-grupo") as HTMLSelectElement)?.value ?? "";
+    const porAlumno = new Map<string, { mejor: IntentoBuap; n: number }>();
+    for (const r of buap.filter((x) => !grupo || x.grupo === grupo)) {
+      const p = porAlumno.get(r.uid);
+      if (!p) porAlumno.set(r.uid, { mejor: r, n: 1 });
+      else { p.n++; if (r.aciertos > p.mejor.aciertos) p.mejor = r; }
+    }
+    const lista = [...porAlumno.values()].sort((a, b) => b.mejor.aciertos - a.mejor.aciertos);
+    if (!lista.length) {
+      tbody.innerHTML = `<tr><td class="py-10 text-center text-slate-500 text-sm">Nadie ha hecho el simulador todavía${grupo ? " en este grupo" : ""}.</td></tr>`;
+      if (resumen) resumen.textContent = "Sin resultados";
+      return;
+    }
+    const prom = lista.reduce((s, x) => s + x.mejor.aciertos, 0) / lista.length;
+    if (resumen) resumen.textContent = `${lista.length} alumnos · promedio ${prom.toFixed(1)}/50 (mejor intento de cada uno)`;
+    const color = (p: number) => p >= 80 ? "text-emerald-300" : p >= 60 ? "text-amber-300" : "text-rose-300";
+    tbody.innerHTML = `<tr class="border-b border-white/10 text-xs font-mono-tech text-slate-400 uppercase tracking-wider">
+        <th class="text-left py-3 pr-4 font-medium">Alumno</th>
+        <th class="text-left py-3 pr-4 font-medium">Grupo</th>
+        <th class="text-center py-3 px-2 font-medium">Aciertos</th>
+        ${AREAS_BUAP.map((a) => `<th class="text-center py-3 px-2 font-medium">${a.slice(0, 5)}.</th>`).join("")}
+        <th class="text-center py-3 px-2 font-medium">Intentos</th>
+        <th class="text-left py-3 px-2 font-medium">Cuándo</th>
+      </tr>` + lista.map(({ mejor: r, n }) => `
+      <tr class="border-b border-white/5 hover:bg-white/[0.02]">
+        <td class="py-3 pr-4 text-slate-200">${escapar(r.nombre)}</td>
+        <td class="py-3 pr-4 text-slate-500 font-mono-tech text-xs">${escapar(r.grupo)}</td>
+        <td class="py-3 px-2 text-center font-mono-tech font-bold ${color(r.aciertos * 2)}">${r.aciertos}/50</td>
+        ${r.areas.map((v) => `<td class="py-3 px-2 text-center font-mono-tech ${color(v * 10)}">${v}</td>`).join("")}
+        <td class="py-3 px-2 text-center font-mono-tech">${n}</td>
+        <td class="py-3 px-2 text-xs text-slate-500 whitespace-nowrap">${r.enviado ? r.enviado.toDate().toLocaleString("es-MX", { dateStyle: "short", timeStyle: "short" }) : ""}</td>
+      </tr>`).join("");
   }
 
   // ─── Simulador psicométrico ───────────────────────────────────────────────

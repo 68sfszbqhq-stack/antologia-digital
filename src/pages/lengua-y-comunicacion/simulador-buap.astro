@@ -1,0 +1,303 @@
+---
+// Simulador de examen de admisión BUAP (práctica tipo EXANI-II).
+// 50 reactivos de 5 áreas, 60 minutos, resultado por área y revisión con
+// explicación. El alumno entra con Google (misma puerta que el psicométrico)
+// y cada intento se guarda en /admisionbuap; puede repetirlo para practicar.
+// El script es is:inline y se cuelga de astro:page-load por las View Transitions.
+import Layout from '../../layouts/Layout.astro';
+import { u } from '../../lib/url';
+import '../../styles/taller-lengua.css';
+import { AREAS, REACTIVOS, MINUTOS } from '../../data/lengua/simulador-buap';
+const BUAP = { AREAS, REACTIVOS, MINUTOS };
+---
+<Layout title="Simulador de admisión BUAP · Lengua y Comunicación" description="Practica para el examen de admisión de la BUAP: 50 preguntas en 60 minutos con resultado por área.">
+  <div class="taller-shell">
+    <nav class="taller-breadcrumb" aria-label="Ubicación"><a href={u('/')}>Inicio</a><span aria-hidden="true"> / </span><a href={u('/lengua-y-comunicacion')}>Lengua y Comunicación</a><span aria-hidden="true"> / </span><span>Simulador de admisión BUAP</span></nav>
+    <header class="taller-heading">
+      <p class="taller-eyebrow">PRÁCTICA · EXAMEN DE ADMISIÓN</p>
+      <h1>Simulador de admisión BUAP</h1>
+      <p>50 preguntas de Matemáticas, Estadística, Física, Química e Historia en 60 minutos. Al terminar ves tu resultado por área y la explicación de cada error. Puedes repetirlo las veces que quieras; tu profesor ve tus intentos.</p>
+    </header>
+    <section id="buap"><div id="buap-app"><p class="taller-footnote">Cargando el simulador…</p></div></section>
+  </div>
+</Layout>
+
+<style is:global>
+#buap{--sheet:#121b2c;--ink:#e2e8f0;--muted:#a2adc0;--line:#2b3549;--omr:#fbbf24;--good:#4ade80;--warn:#fbbf24;--bad:#f87171;--mono:'Roboto Mono',ui-monospace,monospace;color:var(--ink);line-height:1.55;font-size:16px;scroll-margin-top:72px}
+#buap *{box-sizing:border-box}
+#buap h2,#buap h3{text-wrap:balance;margin:0;line-height:1.2;color:#f8fafc}
+#buap h2{font-size:1.6rem;font-weight:800}#buap h3{font-size:1.15rem;font-weight:700;margin-top:22px;color:var(--omr)}#buap p{margin:0}
+#buap .lbl{font:600 .7rem/1.2 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--omr)}
+#buap .muted{color:var(--muted)}#buap .stack{display:flex;flex-direction:column;gap:16px}
+#buap .bar{position:sticky;top:64px;z-index:5;background:#0b1220;padding:12px 4px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#buap .clock{font:600 1.1rem/1 var(--mono);font-variant-numeric:tabular-nums}#buap .clock.low{color:var(--bad)}
+#buap .sheet{background:var(--sheet);border:1px solid var(--line);border-radius:16px;padding:clamp(18px,4vw,30px);margin-top:20px}
+#buap .item{padding:18px 0;border-top:1px dashed var(--line);display:grid;grid-template-columns:2.4rem minmax(0,1fr);gap:4px 10px}
+#buap .num{font:600 .85rem/1.8 var(--mono);color:var(--omr)}
+#buap .opts{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+#buap .opt{display:flex;align-items:center;gap:10px;cursor:pointer;padding:5px 6px;border-radius:8px}
+#buap .opt:hover{background:#182235}
+#buap input[type=radio]{position:absolute;opacity:0;width:1px;height:1px}
+#buap .o{flex:none;display:inline-grid;place-items:center;width:34px;height:22px;border:1.5px solid var(--omr);border-radius:50%;font:600 .72rem/1 var(--mono);color:var(--omr)}
+#buap input:checked+.o{background:var(--omr);color:#101827}
+#buap input:focus-visible+.o{outline:3px solid #fcd34d;outline-offset:3px}
+#buap .btn{font-weight:800;font-size:14px;padding:13px 19px;border-radius:10px;border:0;background:#fbbf24;color:#101827;cursor:pointer}
+#buap .btn:hover{background:#fde68a}#buap .btn:disabled{opacity:.45;cursor:not-allowed}
+#buap .ghost{font-weight:700;font-size:14px;padding:12px 18px;border-radius:10px;border:1px solid #48566c;background:transparent;color:#f1f5f9;cursor:pointer}
+#buap .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+#buap .foot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:20px}
+#buap .secs{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+#buap .sec{border:1px solid var(--line);background:#0f1726;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:4px}
+#buap .sec b{color:#f8fafc}
+#buap .login{display:flex;flex-direction:column;gap:12px;align-items:flex-start;padding:16px;border:1px solid var(--line);border-radius:12px;background:#0f1726}
+#buap .google{font-weight:700;font-size:14px;padding:12px 18px;border-radius:10px;border:0;background:#fff;color:#1f2937;cursor:pointer}
+#buap .link{background:none;border:0;color:#fcd34d;text-decoration:underline;cursor:pointer;font-size:.85rem;margin-left:6px}
+#buap .err{color:var(--bad);font-size:.9rem;min-height:1.2em}
+#buap .note{font-size:.88rem;color:var(--muted);border-left:3px solid #fbbf24;padding-left:12px}
+#buap .item.falta{background:rgba(248,113,113,.08);box-shadow:inset 3px 0 0 var(--bad);border-radius:8px;padding-left:8px}
+#buap .aviso{margin-top:16px;padding:16px;border:1px solid var(--bad);border-radius:12px;background:rgba(248,113,113,.08);display:flex;flex-direction:column;gap:12px}
+#buap .verdict{border:2px solid var(--v);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:8px}
+#buap .verdict .score{font-weight:900;font-size:3.4rem;line-height:1;color:var(--v)}
+#buap .bars{display:flex;flex-direction:column;gap:14px}
+#buap .br{display:grid;grid-template-columns:9rem 1fr 3.6rem;gap:10px;align-items:center}
+#buap .br .tr{height:12px;background:#0b1220;border-radius:6px;overflow:hidden}#buap .br .fl{height:100%;border-radius:6px}
+#buap .br .pc{font:600 .9rem var(--mono);text-align:right;font-variant-numeric:tabular-nums}
+#buap .rev{display:flex;flex-direction:column;gap:10px}#buap .rev div{font-size:.92rem;padding:10px 12px;border-radius:8px;background:#0f1726}
+#buap .ok{color:var(--good);font-weight:700}#buap .no{color:var(--bad);font-weight:700}
+#buap details summary{cursor:pointer;font-weight:700;color:#fcd34d}
+@media(max-width:560px){#buap .br{grid-template-columns:1fr 3.4rem}#buap .br .n{grid-column:1/-1}#buap .item{grid-template-columns:minmax(0,1fr)}#buap .num{line-height:1}}
+</style>
+
+<script>
+  // Puente entre el simulador (is:inline) y Firebase. Misma puerta que el
+  // psicométrico: Google + ficha de /alumnos (o la del diagnóstico).
+  import { addDoc, collection, serverTimestamp } from "firebase/firestore";
+  import { db, firebaseConfigurado } from "../../lib/firebase";
+
+  const w = window as any;
+  let alumnoListo: any = null;
+  const alumno = () => (alumnoListo ? Promise.resolve(alumnoListo) : import("../../lib/alumno").then((m) => (alumnoListo = m)));
+  alumno();
+  let quitar: null | (() => void) = null;
+
+  function avisar(estado: any) {
+    w.buapUsuario = estado;
+    document.dispatchEvent(new CustomEvent("buap:sesion"));
+  }
+
+  w.buapEntrar = async () => {
+    const { entrarConGoogle } = alumnoListo ?? await alumno();
+    await entrarConGoogle();
+  };
+  w.buapSalir = async () => { const { salir } = await alumno(); await salir(); };
+  w.buapCrearFicha = async (nombre: string, grupo: string) => {
+    const a = await alumno();
+    const u = w.buapUsuario?.user;
+    if (!u) throw new Error("sin sesión");
+    const ficha = await a.crearMiFicha(u, nombre, grupo);
+    avisar({ user: u, uid: u.uid, correo: u.email ?? "", nombre: ficha.nombre, grupo: ficha.grupo, ficha: true, activo: true });
+  };
+  w.guardarBuap = async (d: Record<string, unknown>) => {
+    const u = w.buapUsuario;
+    if (!firebaseConfigurado() || !u?.ficha) throw new Error("sin sesión");
+    await addDoc(collection(db(), "admisionbuap"), {
+      ...d, uid: u.uid, nombre: u.nombre, grupo: u.grupo, enviado: serverTimestamp(),
+    });
+  };
+
+  document.addEventListener("astro:page-load", async () => {
+    if (!document.getElementById("buap-app")) return;
+    if (!firebaseConfigurado()) { avisar({ sinFirebase: true }); return; }
+    const a = await alumno();
+    a.sesionPorRedireccion();
+    quitar?.();
+    quitar = a.observarSesion(async (u) => {
+      if (!u) { avisar(null); return; }
+      avisar({ cargando: true });
+      try {
+        let f = await a.fichaDe(u.uid);
+        if (!f) {
+          const prev = await a.datosDelDiagnostico(u);
+          if (prev && prev.nombre && prev.grupo) f = await a.crearMiFicha(u, prev.nombre, prev.grupo);
+        }
+        avisar(f
+          ? { user: u, uid: u.uid, correo: u.email ?? "", nombre: f.nombre, grupo: f.grupo, ficha: true, activo: f.activo }
+          : { user: u, uid: u.uid, correo: u.email ?? "", ficha: false });
+      } catch (e) {
+        console.error(e);
+        avisar({ user: u, uid: u.uid, correo: u.email ?? "", ficha: false, error: true });
+      }
+    });
+  });
+  document.addEventListener("astro:before-swap", () => { quitar?.(); quitar = null; });
+</script>
+
+<script is:inline define:vars={{ BUAP }}>
+(function(){
+function iniciarBuap(){
+const app=document.getElementById('buap-app');
+if(!app||app.dataset.listo)return;
+app.dataset.listo='1';
+
+const {AREAS,REACTIVOS,MINUTOS}=BUAP;
+const N=REACTIVOS.length, L='ABCD';
+const fresh=()=>({stage:'inicio',resp:{},left:MINUTOS*60,revisar:false,envio:'',nombre:'',grupo:''});
+let S=fresh(), tick=null;
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+const contestadas=()=>Object.keys(S.resp).length;
+
+function listo(){const u=window.buapUsuario;return !!(u&&u.user&&(u.ficha?u.activo!==false:true));}
+function puerta(){
+  const u=window.buapUsuario;
+  const nota='<p class="muted" style="font-size:.85rem">Cada intento le llega a tu profesor.</p>';
+  if(u===undefined||(u&&u.cargando))return '<p class="muted">Verificando tu cuenta…</p>';
+  if(u&&u.sinFirebase)return '<p class="no">El simulador no puede guardar resultados en este momento. Avísale a tu profesor.</p>';
+  if(!u)return `<div class="login"><p>Para que tu resultado le llegue a tu profesor, entra con la <strong>misma cuenta de Google</strong> que usas en la Antología.</p><button class="google" id="entrar" type="button">Entrar con Google</button></div>`;
+  if(u.ficha&&u.activo===false)return '<p class="no">Tu cuenta está desactivada en la Antología. Habla con tu profesor.</p>';
+  if(u.ficha)return `<p>Entraste como <strong>${esc(u.nombre)}</strong> · ${esc(u.grupo)} <button class="link" id="salir" type="button">No soy yo</button></p>${nota}`;
+  return `<p>Entraste con <strong>${esc(u.correo)}</strong>. Es tu primera vez: escribe tu nombre y tu grupo. <button class="link" id="salir" type="button">Usar otra cuenta</button></p>
+    <div class="row"><input type="text" id="nom" autocomplete="name" placeholder="Nombre y apellidos" value="${esc(S.nombre)}" style="font:inherit;padding:12px;border:1px solid #64748b;border-radius:8px;background:#0d1523;color:#fff;flex:2;min-width:220px">
+    <input type="text" id="gru" maxlength="12" placeholder="Grupo, ej. 3.º A" value="${esc(S.grupo)}" style="font:inherit;padding:12px;border:1px solid #64748b;border-radius:8px;background:#0d1523;color:#fff;flex:1;min-width:120px"></div>${nota}`;
+}
+
+function inicio(){
+  return `<div class="sheet stack">
+    <h2>Antes de empezar</h2>
+    <div class="secs">${AREAS.map(a=>`<div class="sec"><b>${a}</b><span class="muted" style="font-size:.85rem">${REACTIVOS.filter(r=>r.area===a).length} preguntas</span></div>`).join('')}</div>
+    <p>Tienes <strong>${MINUTOS} minutos</strong> para las ${N} preguntas. Si una se te atora, sáltala y regresa al final. Cuando se acaba el tiempo, el examen se entrega solo.</p>
+    ${puerta()}
+    <p class="err" id="errdatos" role="alert"></p>
+    <div class="row"><button class="btn" id="go" ${listo()?'':'disabled'}>Empezar</button></div>
+    <p class="note">Es una práctica con preguntas de ejemplo. No es el examen oficial de la BUAP ni garantiza un resultado.</p>
+  </div>`;
+}
+
+function examen(){
+  let n=0;
+  const body=AREAS.map(a=>`<h3>${a}</h3>`+REACTIVOS.map((r,qi)=>r.area!==a?'':`<div class="item" id="it-${qi}"><span class="num">${String(++n).padStart(2,'0')}</span><div class="q"><p>${esc(r.q)}</p>
+    <div class="opts">${r.o.map((o,oi)=>`<label class="opt"><input type="radio" name="q${qi}" data-q="${qi}" value="${oi}" ${S.resp[qi]==oi?'checked':''}><span class="o">${L[oi]}</span><span>${esc(o)}</span></label>`).join('')}</div></div></div>`).join('')).join('');
+  return `<div class="bar"><span class="lbl" id="cnt">${contestadas()} de ${N} contestadas</span><span class="clock ${S.left<=300?'low':''}" id="clk">⏱ ${fmt(S.left)}</span></div>
+   <div class="sheet">${body}
+   <div class="foot"><span class="muted">Revisa antes de entregar.</span><button class="btn" id="entregar">Terminar y entregar</button></div>
+   <div class="aviso" id="aviso" role="alert" hidden><p data-n></p>
+    <div class="row"><button class="btn" id="completar" type="button">Completar lo que falta</button><button class="ghost" id="asi" type="button">Entregar así</button></div></div></div>`;
+}
+
+function marcarFaltantes(){
+  if(!S.revisar)return;
+  REACTIVOS.forEach((r,qi)=>{const el=document.getElementById('it-'+qi);if(el)el.classList.toggle('falta',S.resp[qi]==null);});
+  const av=document.getElementById('aviso'),n=N-contestadas();
+  if(!av)return;
+  if(n===0){av.hidden=true;return;}
+  av.hidden=false;
+  av.querySelector('[data-n]').textContent=`Te ${n===1?'falta':'faltan'} ${n} ${n===1?'pregunta':'preguntas'}. Están marcadas en rojo; las que dejes en blanco cuentan como error.`;
+}
+
+function calc(){
+  const areas=AREAS.map(a=>REACTIVOS.filter((r,qi)=>r.area===a&&S.resp[qi]===r.a).length);
+  const aciertos=areas.reduce((x,y)=>x+y,0);
+  return {areas,aciertos};
+}
+function nivel(p){return p>=80?['Vas muy bien','var(--good)']:p>=60?['Vas bien, con temas por reforzar','var(--warn)']:['Te conviene practicar más','var(--bad)'];}
+
+function estadoEnvio(){
+  if(S.envio==='ok')return '<span class="ok">✓ Tu resultado ya le llegó a tu profesor.</span>';
+  if(S.envio==='enviando')return '<span class="muted">Enviando tu resultado… No cierres esta página.</span>';
+  if(S.envio==='error')return '<span class="no">No se pudo enviar tu resultado. Revisa tu internet.</span> <button class="ghost" id="reenviar">Intentar de nuevo</button>';
+  return '';
+}
+function pintarEnvio(){const e=document.getElementById('envio');if(e)e.innerHTML=estadoEnvio();}
+async function enviar(){
+  if(S.envio==='ok'||S.envio==='enviando')return;
+  const r=calc(); S.envio='enviando'; pintarEnvio();
+  try{
+    if(typeof window.guardarBuap!=='function')throw new Error('sin conexión');
+    await window.guardarBuap({aciertos:r.aciertos,areas:r.areas,
+      resp:REACTIVOS.map((x,qi)=>S.resp[qi]!=null?S.resp[qi]:-1),
+      segundos:Math.max(0,Math.round(MINUTOS*60-S.left))});
+    S.envio='ok';
+  }catch(err){console.error(err);S.envio='error';}
+  pintarEnvio();
+}
+
+function resultado(){
+  const r=calc(), p=Math.round(r.aciertos/N*100), [txt,col]=nivel(p);
+  const nom=window.buapUsuario&&window.buapUsuario.nombre;
+  const bars=AREAS.map((a,k)=>{const tot=REACTIVOS.filter(x=>x.area===a).length,pc=Math.round(r.areas[k]/tot*100),c=nivel(pc)[1];
+    return `<div class="br"><span class="n">${a}</span><div class="tr"><div class="fl" style="width:${pc}%;background:${c}"></div></div><span class="pc">${r.areas[k]}/${tot}</span></div>`;}).join('');
+  const malas=REACTIVOS.map((x,qi)=>({x,qi})).filter(({x,qi})=>S.resp[qi]!==x.a);
+  const rev=malas.map(({x,qi})=>`<div><p><strong>${esc(x.area)}.</strong> ${esc(x.q)}</p>
+    <p>${S.resp[qi]==null?'<span class="no">En blanco.</span>':`<span class="no">Contestaste ${L[S.resp[qi]]}) ${esc(x.o[S.resp[qi]])}.</span>`} <span class="ok">Correcta: ${L[x.a]}) ${esc(x.o[x.a])}</span></p>
+    <p class="muted">${esc(x.exp)}</p></div>`).join('');
+  const debil=AREAS.filter((a,k)=>r.areas[k]/REACTIVOS.filter(x=>x.area===a).length<0.6);
+  return `<div class="sheet stack">
+   <span class="lbl">Examen entregado</span>
+   <h2>¡Listo${nom?', '+esc(nom.split(' ')[0]):''}!</h2>
+   <p id="envio">${estadoEnvio()}</p>
+   <div class="verdict" style="--v:${col}"><span class="score">${r.aciertos}/${N}</span><strong>${txt}</strong><span class="muted">${p} % de aciertos · tiempo usado ${fmt(Math.round(MINUTOS*60-S.left))}</span></div>
+   <div class="bars">${bars}</div>
+   ${debil.length?`<p class="note">Repasa primero: <strong>${debil.join(', ')}</strong>.</p>`:''}
+   ${malas.length?`<details><summary>Revisar mis ${malas.length} errores con su explicación</summary><div class="rev" style="margin-top:12px">${rev}</div></details>`:'<p class="ok">No tuviste ningún error.</p>'}
+   <div class="row"><button class="btn" id="otra">Volver a intentarlo</button></div>
+  </div>`;
+}
+
+function render(){
+  clearInterval(tick);
+  if(S.stage==='inicio')app.innerHTML=inicio();
+  else if(S.stage==='res'){app.innerHTML=resultado();if(!S.envio)enviar();}
+  else{app.innerHTML=examen();marcarFaltantes();startClock();}
+  if(S.stage!=='inicio')document.getElementById('buap').scrollIntoView({block:'start'});
+}
+function startClock(){
+  tick=setInterval(()=>{
+    S.left=Math.max(0,S.left-1);
+    const c=document.getElementById('clk');
+    if(c){c.textContent='⏱ '+fmt(S.left);c.classList.toggle('low',S.left<=300);}
+    if(S.left===0){S.stage='res';render();}
+  },1000);
+}
+
+app.addEventListener('change',e=>{
+  const t=e.target; if(t.dataset.q==null)return;
+  S.resp[+t.dataset.q]=+t.value;
+  const c=document.getElementById('cnt'); if(c)c.textContent=`${contestadas()} de ${N} contestadas`;
+  marcarFaltantes();
+});
+app.addEventListener('input',e=>{const t=e.target;
+  if(t.id==='nom')S.nombre=t.value.trim();
+  if(t.id==='gru')S.grupo=t.value.trim();
+});
+app.addEventListener('click',e=>{
+  const id=e.target.id;
+  if(id==='go'){
+    const m=document.getElementById('errdatos'),u=window.buapUsuario;
+    if(!listo()){m.textContent='Primero entra con tu cuenta de Google.';return;}
+    if(!u.ficha){
+      if(S.nombre.length<5||S.nombre.indexOf(' ')<0){m.textContent='Escribe tu nombre completo, con apellidos.';return;}
+      if(!S.grupo){m.textContent='Escribe tu grupo.';return;}
+      e.target.disabled=true;m.textContent='';
+      window.buapCrearFicha(S.nombre,S.grupo).then(()=>{S.stage='examen';render();})
+        .catch(err=>{console.error(err);e.target.disabled=false;m.textContent='No se pudo guardar tu nombre. Revisa tu internet e intenta de nuevo.';});
+      return;
+    }
+    S.stage='examen';render();}
+  else if(id==='entrar'){window.buapEntrar().catch(err=>{console.error(err);const m=document.getElementById('errdatos');if(m)m.textContent='No se pudo entrar con Google. Intenta de nuevo.';});}
+  else if(id==='salir')window.buapSalir();
+  else if(id==='reenviar')enviar();
+  else if(id==='entregar'){
+    if(contestadas()<N){S.revisar=true;marcarFaltantes();document.getElementById('aviso').scrollIntoView({block:'center'});return;}
+    S.stage='res';render();}
+  else if(id==='asi'){S.stage='res';render();}
+  else if(id==='completar'){const f=document.querySelector('#buap .item.falta');if(f)f.scrollIntoView({block:'center'});}
+  else if(id==='otra'){S=fresh();render();}
+});
+
+document.addEventListener('astro:before-swap',()=>clearInterval(tick),{once:true});
+document.addEventListener('buap:sesion',()=>{if(S.stage==='inicio'&&document.getElementById('buap-app'))render();});
+render();
+}
+document.addEventListener('astro:page-load',iniciarBuap);
+})();
+</script>
